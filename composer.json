@@ -1,0 +1,101 @@
+{
+    "name": "alianet/well-known-cli",
+    "description": "Command-line interface for Alianet Well-Known.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "alianet/well-known": "^0.1.0",
+        "symfony/console": "^6.4.51 || ^7.4.24 || ^8.1.12"
+    },
+    "require-dev": {
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
+        "friendsofphp/php-cs-fixer": "^3.95.32",
+        "phpcompatibility/php-compatibility": "10.0.0-alpha2",
+        "phpstan/phpstan": "^2.3.7",
+        "phpstan/phpstan-strict-rules": "^2.1",
+        "phpunit/phpunit": "^11.5.58",
+        "slevomat/coding-standard": "^8.22",
+        "squizlabs/php_codesniffer": "^3.11",
+        "symfony/yaml": "^6.4.51 || ^7.4.24 || ^8.1.12"
+    },
+    "conflict": {
+        "symfony/yaml": "<6.4.50 || >=7 <7.4.23 || >=8 <8.1.11"
+    },
+    "suggest": {
+        "symfony/yaml": "Enables loading YAML configuration files."
+    },
+    "bin": [
+        "bin/well-known"
+    ],
+    "autoload": {
+        "psr-4": {
+            "Alianet\\WellKnownCli\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "phpstan": "phpstan analyse --no-progress",
+        "phpcs": "phpcs",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "cs-fix": "php-cs-fixer fix",
+        "qa": [
+            "@composer validate --strict",
+            "@test",
+            "@phpstan",
+            "@phpcs",
+            "@cs-check"
+        ]
+    },
+    "archive": {
+        "exclude": [
+            "/.github",
+            "/.gitattributes",
+            "/.idea",
+            "/docker",
+            "/tests",
+            "/tools",
+            "/vendor",
+            "/.dockerignore",
+            "/.gitignore",
+            "/.php-cs-fixer.cache",
+            "/.php-cs-fixer.dist.php",
+            "/.phpstan-cache",
+            "/.phpunit.cache",
+            "/composer.lock",
+            "/phpcs.xml.dist",
+            "/phpstan.neon.dist",
+            "/phpunit.xml.dist"
+        ]
+    },
+    "prefer-stable": true,
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        },
+        "sort-packages": true
+    },
+    "authors": [
+        {
+            "name": "Mariusz Kaczanowski",
+            "email": "m.kaczanowski@alianet.pl"
+        }
+    ],
+    "keywords": [
+        "well-known",
+        "cli",
+        "discovery",
+        "validation",
+        "static-publishing"
+    ],
+    "support": {
+        "issues": "https://github.com/alianet/well-known-cli/issues",
+        "source": "https://github.com/alianet/well-known-cli",
+        "docs": "https://github.com/alianet/well-known-cli/tree/main/docs"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Alianet\\WellKnownCli\\Tests\\": "tests/"
+        }
+    }
+}

@@ -1,0 +1,18 @@
+# Keep Git source archives aligned with Composer distribution exclusions.
+/.dockerignore export-ignore
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/.idea export-ignore
+/.php-cs-fixer.cache export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/.phpstan-cache export-ignore
+/.phpunit.cache export-ignore
+/composer.lock export-ignore
+/docker export-ignore
+/phpcs.xml.dist export-ignore
+/phpstan.neon.dist export-ignore
+/phpunit.xml.dist export-ignore
+/tests export-ignore
+/tools export-ignore
+/vendor export-ignore

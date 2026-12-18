@@ -1,0 +1,314 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+project=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+php_image=${1:?Usage: tools/test-server-config PHP_IMAGE [HTTPD_IMAGE] [NGINX_IMAGE]}
+httpd_image=${2:-httpd:2.4}
+nginx_image=${3:-nginx:alpine}
+fixture=$(mktemp -d)
+containers=()
+origin=https://example.com:${WK_FIXTURE_PUBLIC_PORT:-443}
+public_port=${origin##*:}
+
+
+cleanup() {
+    if [ "${#containers[@]}" -ne 0 ]; then
+        docker rm -f "${containers[@]}" >/dev/null
+    fi
+    rm -rf -- "$fixture"
+}
+trap cleanup EXIT
+
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=example.com \
+    -keyout "$fixture/key.pem" -out "$fixture/cert.pem" > /dev/null 2>&1
+
+chmod 755 "$fixture"
+mkdir -p "$fixture/public/.well-known/"{acme-challenge,pki-validation} "$fixture/state"
+printf 'pki-body' > "$fixture/public/.well-known/pki-validation/token"
+printf 'challenge-body' > "$fixture/public/.well-known/acme-challenge/token"
+printf 'hidden-body' > "$fixture/public/.well-known/.hidden"
+printf 'script-body' > "$fixture/public/.well-known/sample.PHP8.txt"
+printf 'external-body' > "$fixture/public/.well-known/external"
+printf 'unrelated-body' > "$fixture/public/other.txt"
+cat > "$fixture/documents.php" <<'PHP'
+<?php
+$endpoints = [
+    'security.txt' => [
+        'enabled' => true,
+        'contact' => ['mailto:security@example.com'],
+        'expires' => gmdate(DATE_ATOM, time() + 86400),
+    ],
+    'api-catalog' => [
+        'enabled' => true,
+        'anchor' => 'https://example.com:' . getenv('WK_FIXTURE_PUBLIC_PORT') . '/.well-known/api-catalog',
+        'urls' => ['https://example.com/api'],
+    ],
+    'matrix/client' => ['enabled' => true, 'homeserver' => 'https://matrix.example.com'],
+    'matrix/server' => ['enabled' => true, 'server' => 'matrix.example.com:8448'],
+    'oauth-protected-resource' => [
+        'enabled' => true,
+        'resource' => 'https://example.com:' . getenv('WK_FIXTURE_PUBLIC_PORT'),
+    ],
+    'nostr.json' => ['enabled' => true, 'names' => ['alice' => str_repeat('a', 64)]],
+    'gpc.json' => ['enabled' => true, 'gpc' => true, 'lastUpdate' => '2026-01-01'],
+];
+// These resources require port 443 under the strict Core profile.
+if (getenv('WK_FIXTURE_PUBLIC_PORT') !== '443') {
+    unset($endpoints['matrix/client'], $endpoints['matrix/server'], $endpoints['nostr.json']);
+}
+return ['endpoints' => $endpoints];
+PHP
+
+core_mount=()
+core_link=$(readlink "$project/vendor/alianet/well-known" || true)
+if [ "${core_link%/}" = '../../../well-known' ]; then
+    core=$(CDPATH= cd -- "$project/../well-known" && pwd)
+    core_mount=(--mount "type=bind,source=$core,target=/well-known,readonly")
+fi
+
+php_fixture() {
+    docker run --rm --pull=never --network none -e WK_FIXTURE_PUBLIC_PORT="$public_port" --user "$(id -u):$(id -g)" \
+        --mount "type=bind,source=$project,target=/cli,readonly" \
+        --mount "type=bind,source=$fixture,target=/test" "${core_mount[@]}" \
+        -w /cli --entrypoint php "$php_image" -d display_errors=stderr "$@"
+}
+cli() {
+    php_fixture bin/well-known "$@" --config=/test/documents.php --origin="$origin"
+}
+
+cat > "$fixture/dynamic.php" <<'PHP'
+<?php
+require '/cli/vendor/autoload.php';
+
+use Alianet\WellKnown\Document\Configuration;
+use Alianet\WellKnown\Http\Endpoint;
+use Alianet\WellKnown\Http\EndpointContext;
+use Alianet\WellKnown\Http\EndpointResolver;
+
+$origin = $argv[1];
+$configuration = Configuration::fromArray(require __DIR__ . '/documents.php');
+$endpoints = [];
+foreach ($configuration->documents as $document) {
+    $endpoints[] = Endpoint::discovery($document, $origin);
+}
+$resolver = new EndpointResolver([$origin => $endpoints]);
+$result = [];
+foreach (array_keys($configuration->documents) as $id) {
+    $path = '/.well-known/' . $id;
+    foreach (['GET', 'HEAD', 'OPTIONS', 'POST'] as $method) {
+        $result[$id][$method] = $resolver->resolve(new EndpointContext($origin, $method, $path));
+    }
+}
+echo json_encode($result, JSON_THROW_ON_ERROR);
+PHP
+php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
+
+cli generate --output=/test/public --state-dir=/test/state
+for server in apache nginx; do
+    cli server-config "$server" --legacy-security-redirect > "$fixture/$server-snippet.conf"
+done
+
+apache_root=/usr/local/apache2
+apache_executable=httpd
+unixd='LoadModule unixd_module modules/mod_unixd.so'
+apache_modules=modules
+if [ "${WK_APACHE_LAYOUT:-}" = debian ]; then
+    apache_root=/etc/apache2
+    apache_executable=apache2
+    unixd=''
+    apache_modules=/usr/lib/apache2/modules
+fi
+
+cat > "$fixture/apache.conf" <<APACHE
+ServerRoot "$apache_root"
+PidFile /tmp/wk-fixture-httpd.pid
+Listen 8080 https
+ServerName example.com
+LoadModule mpm_event_module $apache_modules/mod_mpm_event.so
+$unixd
+LoadModule socache_shmcb_module $apache_modules/mod_socache_shmcb.so
+LoadModule ssl_module $apache_modules/mod_ssl.so
+LoadModule authz_core_module $apache_modules/mod_authz_core.so
+LoadModule headers_module $apache_modules/mod_headers.so
+LoadModule rewrite_module $apache_modules/mod_rewrite.so
+User www-data
+Group www-data
+ErrorLog /dev/stderr
+<VirtualHost *:8080>
+    TraceEnable off
+    SSLEngine on
+    SSLCertificateFile /test/cert.pem
+    SSLCertificateKeyFile /test/key.pem
+    DocumentRoot "/test/public"
+    <Directory "/test/public">
+        Require all granted
+        AllowOverride None
+        Options None
+    </Directory>
+    <Location "/.well-known/acme-challenge/">
+        Header set X-Fixture-ACME "existing"
+    </Location>
+    Include "/test/apache-snippet.conf"
+</VirtualHost>
+APACHE
+cat > "$fixture/nginx.conf" <<'NGINX'
+events {}
+http {
+    server {
+        listen 8080 ssl;
+        ssl_certificate /test/cert.pem;
+        ssl_certificate_key /test/key.pem;
+        server_name example.com;
+        root /test/public;
+        location ^~ /.well-known/acme-challenge/ {
+            add_header X-Fixture-ACME existing;
+        }
+        include /test/nginx-snippet.conf;
+    }
+}
+NGINX
+
+request() {
+    local expected=$1 path=$2 actual
+    shift 2
+    actual=$(curl -ksS --max-time 5 -D "$fixture/headers" -o "$fixture/body" -w '%{http_code}' \
+        -H "Host: ${request_host:-example.com}" "$@" "https://$address$path")
+    if [ "$actual" != "$expected" ]; then
+        printf '%s %s: expected %s, received %s\n' "$server" "$path" "$expected" "$actual" >&2
+        cat "$fixture/headers" >&2
+        exit 1
+    fi
+}
+
+check_server() {
+    local image=$1 port_container address
+    shift
+    local args=(--pull=never --mount "type=bind,source=$fixture,target=/test,readonly")
+    docker run --rm "${args[@]}" --network none "$image" "$@" -t
+    if [ "$server" = apache ]; then
+        set -- "$@" -DFOREGROUND
+    else
+        set -- "$@" -g 'daemon off;'
+    fi
+    port_container=$(docker run -d "${args[@]}" -p 127.0.0.1::8080 "$image" "$@")
+    containers+=("$port_container")
+    address=$(docker port "$port_container" 8080/tcp)
+    if ! curl -ksS --retry 10 --retry-all-errors --retry-delay 1 --max-time 2 "https://$address/other.txt" >/dev/null; then
+        docker logs "$port_container" >&2
+        return 1
+    fi
+
+    request 200 /.well-known/security.txt
+    cmp "$fixture/body" "$fixture/public/.well-known/security.txt"
+    grep -Eiq $'^Content-Type: text/plain; charset=utf-8\r$' "$fixture/headers"
+    grep -Eiq $'^Cache-Control: no-store\r$' "$fixture/headers"
+    grep -Eiq $'^X-Content-Type-Options: nosniff\r$' "$fixture/headers"
+    request 200 /.well-known/gpc.json
+    cmp "$fixture/body" "$fixture/public/.well-known/gpc.json"
+    grep -Eiq $'^Content-Type: application/json\r$' "$fixture/headers"
+    request 200 /.well-known/gpc.json --head
+    python3 - "$address" "$fixture/dynamic.json" "$origin" "$server" <<'PYTHON'
+import json
+import socket
+import ssl
+import sys
+
+address, oracle_file, origin, server = sys.argv[1:]
+host, port = address.split(':')
+with open(oracle_file) as oracle:
+    dynamic = json.load(oracle)
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+context.check_hostname = False
+context.verify_mode = ssl.CERT_NONE
+
+def request(method, path):
+    with socket.create_connection((host, int(port)), timeout=5) as conn:
+        with context.wrap_socket(conn, server_hostname='example.com') as tls:
+            tls.sendall((f'{method} {path} HTTP/1.1\r\n'
+                         'Host: unrelated.example\r\nOrigin: https://browser.example\r\n'
+                         'Access-Control-Request-Method: GET\r\n'
+                         'Access-Control-Request-Headers: Authorization\r\n'
+                         'Connection: close\r\n\r\n').encode())
+            raw = tls.makefile('rb').read()
+    head, body = raw.split(b'\r\n\r\n', 1)
+    status, *lines = head.decode().split('\r\n')
+    headers = {}
+    for line in lines:
+        name, value = line.split(':', 1)
+        headers.setdefault(name.lower(), []).append(value.strip())
+    return int(status.split()[1]), headers, body
+
+for resource in ('api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
+                 'oauth-protected-resource'):
+    if resource not in dynamic:
+        continue
+    for method in ('GET', 'HEAD', 'OPTIONS', 'POST'):
+        status, headers, body = request(method, '/.well-known/' + resource)
+        expected = dynamic[resource][method]
+        detail = (resource, method, status, headers)
+        assert status == expected['statusCode'], detail
+        for name, value in expected['headers'].items():
+            received = headers.get(name.lower())
+            if server == 'apache' and status == 405 and name == 'Allow':
+                # Apache can append a separate empty Allow field with TraceEnable off.
+                received = [entry for entry in received or [] if entry]
+            assert received == value, detail
+        for name in ('Link', 'Allow', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods',
+                     'Access-Control-Allow-Headers'):
+            assert (name.lower() in headers) == (name in expected['headers']), detail
+        if status in (200, 204):
+            assert body == expected['body'].encode(), detail
+        if resource == 'api-catalog' and method in ('GET', 'HEAD'):
+            assert headers['link'] == [f'<{origin}/.well-known/api-catalog>; rel="api-catalog"'], detail
+            assert headers['content-type'] == ['application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'], detail
+
+for path in ('/other.txt', '/.well-known/external', '/.well-known/acme-challenge/token',
+             '/.well-known/pki-validation/token'):
+    status, headers, _ = request('GET', path)
+    assert status == 200 and not {
+        'access-control-allow-origin', 'link', 'allow', 'cache-control', 'x-content-type-options'
+    }.intersection(headers), (path, status, headers)
+    status, headers, _ = request('OPTIONS', path)
+    assert status != 204 and 'access-control-allow-origin' not in headers, (path, status, headers)
+PYTHON
+    request_host=unrelated.example request 302 '/security.txt?ignored=yes'
+    grep -Fiqx "Location: $origin/.well-known/security.txt"$'\r' "$fixture/headers"
+    grep -Eiq $'^Cache-Control: no-store\r$' "$fixture/headers"
+    request 403 /.well-known/
+    request 403 /.well-known/%2ehidden
+    request 403 /.well-known/sample.PHP8.txt
+    request 404 /.well-known/gpc.json/extra
+    request 200 /.well-known/acme-challenge/token
+    grep -Eiq $'^X-Fixture-ACME: existing\r$' "$fixture/headers"
+    test "$(cat "$fixture/body")" = challenge-body
+    request 200 /.well-known/external
+    test "$(cat "$fixture/body")" = external-body
+    request 200 /other.txt
+    test "$(cat "$fixture/body")" = unrelated-body
+    mv "$fixture/public/.well-known/api-catalog" "$fixture/catalog.saved"
+    request 404 /.well-known/api-catalog
+    if grep -Eiq '^Link:' "$fixture/headers"; then
+        return 1
+    fi
+    grep -Eiq $'^Cache-Control: no-store\r$' "$fixture/headers"
+    mv "$fixture/catalog.saved" "$fixture/public/.well-known/api-catalog"
+
+    if [ "$public_port" = 443 ]; then
+        mv "$fixture/public/.well-known/matrix/server" "$fixture/matrix.saved"
+        request 404 /.well-known/matrix/server
+        if [ "$server" = apache ]; then
+            grep -Eiq $'^Cache-Control: no-store\r$' "$fixture/headers"
+        elif grep -Eiq '^Cache-Control:' "$fixture/headers"; then
+            return 1
+        fi
+        mv "$fixture/matrix.saved" "$fixture/public/.well-known/matrix/server"
+    fi
+
+    printf '%s configuration and HTTP checks passed.\n' "$server"
+}
+
+server=apache
+check_server "$httpd_image" "$apache_executable" -f /test/apache.conf
+server=nginx
+check_server "$nginx_image" nginx -c /test/nginx.conf

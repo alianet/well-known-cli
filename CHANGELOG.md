@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0 — 2026-12-18
+
+- Report the installed Composer package version with `--version`.
+- Compare deployment media types independently of parameter spacing, quoting
+  and order, including empty parameter slots and trailing semicolons.
+- Browse the bundled IANA registry and vendor extensions. Print disabled
+  configuration templates, named profiles, and a template schema.
+- Validate and render static documents with core. Preview, check, generate,
+  and clean managed files using the core publication plan and manifest.
+- Print Apache and Nginx snippets for the configured static endpoints.
+- Inspect configured HTTPS deployments and preview configuration changes
+  through the CLI. Use doctor to check optional capabilities.
+- Accept PHP and JSON configuration, with Symfony YAML available as an
+  optional dependency for YAML input.
+
+Force-overwrite remains unavailable. Requires released Core ^0.1.0.
