@@ -1,0 +1,46 @@
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
+        resolution: [latest, lowest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cli
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0 (v2)
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, mbstring, simplexml, tokenizer, xml, xmlwriter
+          coverage: none
+          tools: composer:v2
+      - name: Install development dependencies
+        working-directory: cli
+        env:
+          RESOLUTION: ${{ matrix.resolution }}
+        run: |
+          composer validate --strict
+          COMPOSER_HOME="$(mktemp -d)"
+          export COMPOSER_HOME
+          if [ "$RESOLUTION" = lowest ]; then
+            composer update --prefer-lowest --no-interaction --prefer-dist
+          else
+            composer update --no-interaction --prefer-dist
+          fi
+          composer show alianet/well-known
+          composer check-platform-reqs
+      - name: Quality checks
+        working-directory: cli
+        run: |
+          composer qa
+          composer audit --locked --no-interaction

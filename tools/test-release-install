@@ -1,0 +1,88 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 3 ]; then
+    echo "Usage: $0 CORE_VERSION CLI_ZIP CLI_VERSION" >&2
+    exit 2
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+php -f /dev/stdin -- "$@" > "$work/composer.json" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+$repositories = [];
+foreach ([2 => 'alianet/well-known-cli'] as $index => $expected) {
+    $archive = realpath($argv[$index]);
+    if ($archive === false || !is_file($archive)) {
+        throw new RuntimeException("Missing archive for $expected.");
+    }
+
+    $zip = new PharData($archive);
+    $package = json_decode($zip['composer.json']->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    $version = $argv[$index + 1];
+    if ($package['name'] !== $expected || (isset($package['version']) && $package['version'] !== $version)) {
+        throw new RuntimeException("Unexpected package metadata for $expected.");
+    }
+
+    $package['version'] = $version;
+    $package['dist'] = ['type' => 'zip', 'url' => $archive, 'shasum' => sha1_file($archive)];
+    $repositories[] = ['type' => 'package', 'package' => $package];
+}
+
+echo json_encode([
+    'repositories' => $repositories,
+    'require' => ['alianet/well-known' => $argv[1], 'alianet/well-known-cli' => $argv[3]],
+    'config' => ['allow-plugins' => false],
+], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+PHP
+
+cd "$work"
+composer install --no-dev --no-interaction --prefer-dist --no-plugins --no-scripts
+test ! -L vendor/alianet/well-known
+test ! -L vendor/alianet/well-known-cli
+test ! -e vendor/alianet/well-known-cli/vendor
+test ! -e vendor/alianet/well-known-cli/tests
+test -f vendor/alianet/well-known-cli/docs/commands.md
+test -f vendor/alianet/well-known-cli/CHANGELOG.md
+
+cli=vendor/bin/well-known
+"$cli" --help --no-ansi > help.txt
+grep -Fq 'Usage:' help.txt
+"$cli" registry:info --format=json > registry.json
+"$cli" doctor --format=json > doctor.json
+php -r '
+    $registry = json_decode(file_get_contents("registry.json"), true, flags: JSON_THROW_ON_ERROR);
+    $doctor = json_decode(file_get_contents("doctor.json"), true, flags: JSON_THROW_ON_ERROR);
+    if ($registry["catalogLevel"] !== "L0" || $registry["ianaEntries"] <= 0 || $doctor["yaml"] !== false) {
+        exit(1);
+    }
+'
+
+mkdir public state
+echo '{"endpoints":{"gpc.json":{"enabled":true,"gpc":true,"lastUpdate":"2026-01-01"}}}' > config.json
+"$cli" validate --config=config.json
+"$cli" render gpc.json --config=config.json > rendered.json
+generate() {
+    "$cli" generate --config=config.json --origin=https://example.test \
+        --output="$work/public" --state-dir="$work/state" "$@"
+}
+generate --dry-run
+status=0
+generate --check || status=$?
+test "$status" -eq 1
+test -z "$(ls -A public)"
+test -z "$(ls -A state)"
+generate
+cmp rendered.json public/.well-known/gpc.json
+generate --check
+
+echo '{}' > config.yaml
+status=0
+"$cli" validate --config=config.yaml > stdout.txt 2> stderr.txt || status=$?
+test "$status" -eq 2
+test ! -s stdout.txt
+grep -Fq 'Install symfony/yaml' stderr.txt
+echo 'Consumer installation and CLI smoke checks passed.'

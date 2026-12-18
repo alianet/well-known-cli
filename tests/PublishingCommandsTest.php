@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnownCli\Tests;
+
+use Alianet\WellKnownCli\PublishingCommands;
+use DateTimeImmutable;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Tester\CommandTester;
+
+final class PublishingCommandsTest extends TestCase
+{
+    private string $root;
+
+    protected function setUp(): void
+    {
+        $this->root = sys_get_temp_dir() . '/well-known-cli-' . bin2hex(random_bytes(8));
+        self::assertTrue(mkdir($this->root, 0o700));
+        self::assertTrue(mkdir($this->root . '/public'));
+        self::assertTrue(mkdir($this->root . '/state'));
+    }
+
+    protected function tearDown(): void
+    {
+        $files = [
+            '/public/.well-known/acme-challenge/token',
+            '/public/.well-known/gpc.json',
+            '/public/.well-known/security.txt',
+            '/state/manifest.json',
+            '/state/publication.lock',
+            '/config.json',
+        ];
+        foreach ($files as $file) {
+            if (!is_file($this->root . $file)) {
+                continue;
+            }
+
+            unlink($this->root . $file);
+        }
+
+        foreach (['/public/.well-known/acme-challenge', '/public/.well-known', '/public', '/state', ''] as $directory) {
+            if (!is_dir($this->root . $directory)) {
+                continue;
+            }
+
+            rmdir($this->root . $directory);
+        }
+    }
+
+    public function testValidateReportsCoreWarningsAndStrictFails(): void
+    {
+        $path = $this->configure(['security.txt' => $this->securitySettings()]);
+        $application = new Application();
+        (new PublishingCommands())->register($application);
+        $tester = new CommandTester($application->find('validate'));
+        self::assertSame(0, $tester->execute(['--config' => $path], ['capture_stderr_separately' => true]));
+        self::assertSame('', $tester->getDisplay());
+        self::assertStringContainsString('expiry_too_far', $tester->getErrorOutput());
+        self::assertSame(
+            1,
+            $tester->execute(['--config' => $path, '--strict' => true], ['capture_stderr_separately' => true]),
+        );
+    }
+
+    public function testExpiredConfigurationAndStaticRotationPreserveOwnership(): void
+    {
+        $settings = $this->securitySettings();
+        $path = $this->configure(['security.txt' => ['expires' => '2000-01-01T00:00:00Z'] + $settings]);
+        [, $errors, $code] = $this->runCli('validate', '--config=' . $path);
+        self::assertSame(1, $code);
+        self::assertStringContainsString('expired', $errors);
+        [$output, , $code] = $this->runCli('doctor', '--config=' . $path, '--origin=https://example.com', '--format=json');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('"expired"', $output);
+        [, $errors, $code] = $this->publish('status');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('has expired', $errors);
+        self::assertFileDoesNotExist($this->root . '/state/manifest.json');
+
+        $this->configure(['security.txt' => $settings]);
+        self::assertSame(0, $this->publish('generate')[2]);
+        $file = $this->root . '/public/.well-known/security.txt';
+        $original = file_get_contents($file);
+        $this->configure(['security.txt' => ['expires' => '2099-01-01T00:00:00Z'] + $settings]);
+        self::assertSame(["update .well-known/security.txt\n", '', 0], $this->publish('status'));
+        self::assertSame($original, file_get_contents($file));
+
+        file_put_contents($file, 'operator-owned replacement');
+        self::assertSame(1, $this->publish('generate')[2]);
+        self::assertSame('operator-owned replacement', file_get_contents($file));
+    }
+
+    public function testValidationProfileReportsAcceptanceIndependently(): void
+    {
+        $path = $this->configure(['gpc.json' => ['enabled' => true, 'gpc' => true, 'lastUpdate' => '2026-01-01']]);
+        $options = ['validate', '--config=' . $path, '--origin=http://localhost:8085'];
+        [, $errors, $code] = $this->runCli(...$options);
+        self::assertSame(1, $code);
+        self::assertStringContainsString('Environment acceptance (strict): rejected', $errors);
+
+        [, $errors, $code] = $this->runCli(...[...$options, '--validation-profile=development']);
+        self::assertSame(0, $code);
+        self::assertStringContainsString('warning gpc.json', $errors);
+        self::assertStringContainsString('Document validity: valid', $errors);
+        self::assertStringContainsString('Environment acceptance (development): accepted', $errors);
+        self::assertStringContainsString('Standards compliance: failed local checks', $errors);
+        self::assertStringContainsString('Production readiness: unverified', $errors);
+        self::assertSame(1, $this->runCli(...[...$options, '--validation-profile=testing', '--strict'])[2]);
+        self::assertSame(2, $this->runCli(...[...$options, '--validation-profile=unknown'])[2]);
+    }
+
+    public function testOAuthLocalPreviewPreservesTheConfiguredResource(): void
+    {
+        $resource = 'http://localhost:80';
+        $id = 'oauth-protected-resource';
+        $path = $this->configure([$id => ['enabled' => true, 'resource' => $resource]]);
+        $options = ['validate', '--config=' . $path, '--origin=http://localhost'];
+        self::assertSame(1, $this->runCli(...$options)[2]);
+
+        [, $errors, $code] = $this->runCli(...[...$options, '--validation-profile=testing']);
+        self::assertSame(0, $code);
+        self::assertStringContainsString('warning ' . $id, $errors);
+        self::assertStringContainsString('Standards compliance: failed local checks', $errors);
+
+        [$body, $errors, $code] = $this->runCli('render', $id, '--config=' . $path, '--validation-profile=testing');
+        self::assertSame(0, $code, $errors);
+        self::assertSame('{"resource":"' . $resource . '"}' . "\n", $body);
+    }
+
+    public function testValidateAndDoctorDistinguishFieldStaticAndDynamicChecks(): void
+    {
+        $id = 'oauth-protected-resource';
+        $origin = 'https://example.com';
+        $path = $this->configure([$id => ['enabled' => true, 'resource' => $origin . '/Tenant/']]);
+        $config = '--config=' . $path;
+        self::assertSame(0, $this->runCli('validate', $config)[2]);
+        [, $errors, $code] = $this->runCli('validate', $config, '--origin=' . $origin);
+        self::assertSame(1, $code);
+        self::assertStringContainsString('Document validity: valid', $errors);
+        self::assertStringContainsString('unsupported_static_path', $errors);
+        self::assertSame(0, $this->runCli('validate', $config, '--origin=' . $origin, '--mode=dynamic')[2]);
+
+        [$body, , $code] = $this->runCli('doctor', $config, '--origin=' . $origin, '--format=json');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('"publication":"unsupported"', $body);
+        self::assertStringContainsString('unsupported_static_path', $body);
+        [$body, , $code] = $this->runCli('doctor', $config, '--origin=' . $origin, '--mode=dynamic', '--format=json');
+        self::assertSame(0, $code);
+        self::assertStringContainsString('"deploymentReadiness":"not_evaluated"', $body);
+
+        [, $errors, $code] = $this->runCli(
+            'generate',
+            $config,
+            '--origin=' . $origin,
+            '--dry-run',
+            '--output=' . $this->root . '/public',
+            '--state-dir=' . $this->root . '/state',
+        );
+        self::assertSame(2, $code);
+        self::assertStringContainsString('error oauth-protected-resource resource unsupported_static_path', $errors);
+        self::assertFileDoesNotExist($this->root . '/state/manifest.json');
+    }
+
+    public function testGenerateUsesExplicitPublicationProfile(): void
+    {
+        $path = $this->configure(['gpc.json' => ['enabled' => true, 'gpc' => true, 'lastUpdate' => '2026-01-01']]);
+        $options = [
+            'generate', '--config=' . $path, '--origin=http://localhost:8085',
+            '--output=' . $this->root . '/public', '--state-dir=' . $this->root . '/state', '--dry-run',
+        ];
+        self::assertSame(1, $this->runCli(...$options)[2]);
+        self::assertSame(
+            ["create .well-known/gpc.json\n", '', 0],
+            $this->runCli(...[...$options, '--validation-profile=testing']),
+        );
+    }
+
+    public function testRenderMatchesPublishedBytesAndPreviewsDoNotWrite(): void
+    {
+        $config = $this->configure(['gpc.json' => ['enabled' => true, 'gpc' => true, 'lastUpdate' => '2026-01-01']]);
+        [$body, $errors, $code] = $this->runCli('render', 'gpc.json', '--config=' . $config);
+        self::assertSame(0, $code, $errors);
+        self::assertJson($body);
+
+        self::assertSame(["create .well-known/gpc.json\n", '', 0], $this->publish('generate', '--dry-run'));
+        [$diff, $errors, $code] = $this->publish('generate', '--diff');
+        self::assertSame(0, $code, $errors);
+        self::assertStringContainsString('desired=' . hash('sha256', $body), $diff);
+        self::assertSame(["create .well-known/gpc.json\n", '', 1], $this->publish('generate', '--check'));
+        self::assertSame(["create .well-known/gpc.json\n", '', 0], $this->publish('status'));
+        self::assertFileDoesNotExist($this->root . '/state/manifest.json');
+        self::assertFileDoesNotExist($this->root . '/state/publication.lock');
+        self::assertDirectoryDoesNotExist($this->root . '/public/.well-known');
+
+        self::assertSame(["create .well-known/gpc.json\n", '', 0], $this->publish('generate'));
+        self::assertSame($body, file_get_contents($this->root . '/public/.well-known/gpc.json'));
+        self::assertSame(['', '', 0], $this->publish('generate', '--check'));
+    }
+
+    public function testOnlyAndCleanPreserveOtherFiles(): void
+    {
+        $gpc = ['enabled' => true, 'gpc' => true, 'lastUpdate' => '2026-01-01'];
+        $this->configure(['gpc.json' => $gpc, 'security.txt' => $this->securitySettings()]);
+        self::assertSame(["create .well-known/gpc.json\n", '', 0], $this->publish('generate', '--only=gpc.json'));
+        self::assertSame(['', '', 0], $this->publish('generate', '--only=gpc.json', '--check'));
+        self::assertSame(
+            ["create .well-known/security.txt\n", '', 0],
+            $this->publish('generate', '--only=security.txt', '--only=gpc.json'),
+        );
+        self::assertSame(['', '', 0], $this->publish('generate', '--only=security.txt', '--check'));
+
+        $public = $this->root . '/public/.well-known';
+        $manifest = $this->root . '/state/manifest.json';
+        self::assertTrue(mkdir($public . '/acme-challenge'));
+        file_put_contents($public . '/acme-challenge/token', 'external');
+        $this->configure(['gpc.json' => $gpc]);
+        $before = file_get_contents($manifest);
+        self::assertSame(["remove .well-known/security.txt\n", '', 0], $this->publish('status'));
+        self::assertSame(["remove .well-known/security.txt\n", '', 1], $this->publish('generate', '--check'));
+        self::assertSame(['', '', 0], $this->publish('generate', '--only=gpc.json', '--diff'));
+        $securityBody = file_get_contents($public . '/security.txt');
+        self::assertIsString($securityBody);
+        self::assertSame(["remove .well-known/security.txt\n", '', 0], $this->publish('clean', '--dry-run'));
+        self::assertSame($before, file_get_contents($manifest));
+        self::assertFileExists($public . '/security.txt');
+        file_put_contents($public . '/security.txt', 'modified');
+        self::assertSame(2, $this->publish('generate', '--force')[2]);
+        [$output, $errors, $code] = $this->publish('clean');
+        self::assertSame(1, $code);
+        self::assertSame('', $output);
+        self::assertStringContainsString('conflict .well-known/security.txt', $errors);
+        self::assertSame('modified', file_get_contents($public . '/security.txt'));
+        self::assertSame($before, file_get_contents($manifest));
+        self::assertSame('external', file_get_contents($public . '/acme-challenge/token'));
+
+        file_put_contents($public . '/security.txt', $securityBody);
+        self::assertSame(["remove .well-known/security.txt\n", '', 0], $this->publish('clean'));
+        self::assertFileDoesNotExist($public . '/security.txt');
+        self::assertFileExists($public . '/gpc.json');
+        self::assertSame('external', file_get_contents($public . '/acme-challenge/token'));
+    }
+
+    public function testInvalidDocumentsAndUnsupportedForceFailWithoutPublishing(): void
+    {
+        $config = $this->configure(['gpc.json' => ['enabled' => true]]);
+        foreach ([['validate'], ['render', 'gpc.json']] as $arguments) {
+            [$output, $errors, $code] = $this->runCli(...[...$arguments, '--config=' . $config]);
+            self::assertSame('', $output);
+            self::assertNotSame('', $errors);
+            self::assertSame(1, $code);
+        }
+
+        foreach (['--only=missing', '--force'] as $option) {
+            [$output, $errors, $code] = $this->publish('generate', $option);
+            self::assertSame('', $output);
+            self::assertStringContainsString(explode('=', $option)[0], $errors);
+            self::assertSame(2, $code);
+        }
+
+        self::assertSame(2, $this->runCli('validate', '--config=' . $config . '.missing')[2]);
+        self::assertDirectoryDoesNotExist($this->root . '/public/.well-known');
+        self::assertFileDoesNotExist($this->root . '/state/publication.lock');
+    }
+
+    /** @return array{enabled: true, contact: list<string>, expires: string} */
+    private function securitySettings(): array
+    {
+        return [
+            'enabled' => true,
+            'contact' => ['mailto:security@example.com'],
+            'expires' => (new DateTimeImmutable('+2 years'))->format(\DATE_ATOM),
+        ];
+    }
+
+    /** @param array<string, array<string, mixed>> $endpoints */
+    private function configure(array $endpoints): string
+    {
+        $path = $this->root . '/config.json';
+        file_put_contents($path, json_encode(['endpoints' => $endpoints], \JSON_THROW_ON_ERROR));
+
+        return $path;
+    }
+
+    /** @return array{string, string, int} */
+    private function publish(string $command, string ...$options): array
+    {
+        return $this->runCli(
+            $command,
+            '--config=' . $this->root . '/config.json',
+            '--origin=https://example.com',
+            '--output=' . $this->root . '/public',
+            '--state-dir=' . $this->root . '/state',
+            ...array_values($options),
+        );
+    }
+
+    /** @return array{string, string, int} */
+    private function runCli(string ...$arguments): array
+    {
+        $process = proc_open(
+            [\PHP_BINARY, \dirname(__DIR__) . '/bin/well-known', ...array_values($arguments)],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $status = proc_close($process);
+        self::assertIsString($stdout);
+        self::assertIsString($stderr);
+
+        return [$stdout, $stderr, $status];
+    }
+}

@@ -1,0 +1,460 @@
+# Alianet Well-Known CLI
+
+Discover well-known URI definitions, validate configuration, publish static
+documents and inspect their HTTPS deployment. See the [command reference](docs/commands.md)
+and [changelog](CHANGELOG.md).
+
+The CLI requires Core 0.1.0 or later. The current
+Composer constraints are PHP `^8.3`, Core `^0.1.0` and
+Symfony Console `^6.4.51 || ^7.4.24 || ^8.1.12`. Composer selects a Console release
+compatible with the runtime PHP version. YAML input and HTTPS inspection have
+additional requirements described below. Linux is qualified for the initial
+CLI 0.1.0 release with PHP 8.3–8.6 and Symfony 6.4, 7.4, 8.1 and 8.2 on
+compatible PHP runtimes. Native Windows and macOS compatibility is unverified
+and qualification is planned after publication. Optional YAML
+requires a patched release (6.4.50+, 7.4.23+, 8.1.11+ or 8.2). Install
+the CLI in the consuming project with `composer require alianet/well-known-cli`
+and run `vendor/bin/well-known commands`.
+
+## Supported Well-Known URIs
+
+<!-- BEGIN GENERATED STANDARD CATALOG -->
+
+[Browse the standard guides](docs/standards/README.md) · [Complete registry catalog](https://github.com/alianet/well-known/blob/HEAD/docs/registry.md)
+
+Publication is opt-in. Core levels describe catalog entries (L0), proof publication (L1), validated and rendered documents (L2), and HTTP lookups or redirects (L3). Consumer level C0 records catalog metadata for offline consumers.
+
+The registry also lists resources without a publication profile. Its `matrix` registration covers the two concrete Matrix paths below. The base path has no endpoint.
+
+OAuth and OpenID Connect discovery support static publication for root identifiers. Identifiers with path segments require an HTTP adapter.
+
+The standalone CLI publishes static files. HTTP-only rows link to integration guidance.
+
+### Security and privacy
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/change-password` | Password change page discovery. | L3 | C0 | HTTP adapter required | HTTP adapter required | [Guide](docs/standards/change-password.md) |
+| `/.well-known/gpc.json` | Global Privacy Control declaration. | L2 | C0 | Static | Fields | [Guide](docs/standards/gpc.json.md) |
+| `/.well-known/security.txt` | Vulnerability disclosure contacts and policy. | L2 | C0 | Static | Fields | [Guide](docs/standards/security.txt.md) |
+| `/.well-known/tdmrep.json` | Text and data mining reservation rules. | L2 | C0 | Static | Fields | [Guide](docs/standards/tdmrep.json.md) |
+
+### Authentication and identity
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/atproto-did` | AT Protocol handle to DID mapping. | L2 | C0 | Static | Fields | [Guide](docs/standards/atproto-did.md) |
+| `/.well-known/did.json` | Domain-level did:web identity document. | L2 | C0 | Static | Fields | [Guide](docs/standards/did.json.md) |
+| `/.well-known/jwks.json` | Public JSON Web Key Set at a conventional path. | L2 | C0 | Static | Fields | [Guide](docs/standards/jwks.json.md) |
+| `/.well-known/nostr.json` | Nostr names, public keys and relay hints with browser CORS. | L2 | C0 | Static | Fields | [Guide](docs/standards/nostr.json.md) |
+| `/.well-known/oauth-authorization-server` | OAuth authorization server metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-authorization-server.md) |
+| `/.well-known/oauth-protected-resource` | OAuth protected resource metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-protected-resource.md) |
+| `/.well-known/openid-configuration` | OpenID Connect provider discovery. | L2 | C0 | Static | Fields | [Guide](docs/standards/openid-configuration.md) |
+| `/.well-known/webauthn` | Related origins for a WebAuthn relying party ID. | L2 | C0 | Static | Fields | [Guide](docs/standards/webauthn.md) |
+
+### Mobile applications
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/apple-app-site-association` | Apple Universal Links and other Associated Domains relationships. | L2 | C0 | Static | Fields | [Guide](docs/standards/apple-app-site-association.md) |
+| `/.well-known/assetlinks.json` | Digital Asset Links for Android apps and websites. | L2 | C0 | Static | Fields | [Guide](docs/standards/assetlinks.json.md) |
+
+### Domain verification
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/apple-developer-merchantid-domain-association` | Apple Pay Web Merchant Registration API proof. | L1 | C0 | Static | Fields | [Guide](docs/standards/apple-developer-merchantid-domain-association.md) |
+| `/.well-known/apple-developer-merchantid-domain-association.txt` | Apple Pay merchant portal proof. | L1 | C0 | Static | Fields | [Guide](docs/standards/apple-developer-merchantid-domain-association.txt.md) |
+| `/.well-known/microsoft-identity-association.json` | Microsoft Entra publisher domain association. | L2 | C0 | Static | Fields | [Guide](docs/standards/microsoft-identity-association.json.md) |
+
+### Email and messaging
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/matrix/client` | Matrix client discovery with browser CORS and OPTIONS. | L2 | C0 | Static | Fields | [Guide](docs/standards/matrix-client.md) |
+| `/.well-known/mta-sts.txt` | SMTP transport security policy. | L2 | C0 | Static | Fields | [Guide](docs/standards/mta-sts.txt.md) |
+
+### Calendars and contacts
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/caldav` | CalDAV service URL discovery. | L3 | C0 | HTTP adapter required | HTTP adapter required | [Guide](docs/standards/caldav.md) |
+| `/.well-known/carddav` | CardDAV service URL discovery. | L3 | C0 | HTTP adapter required | HTTP adapter required | [Guide](docs/standards/carddav.md) |
+
+### Federation
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/matrix/server` | Matrix federation server delegation with a 24-hour publication cache. | L2 | C0 | Static | Fields | [Guide](docs/standards/matrix-server.md) |
+| `/.well-known/nodeinfo` | Links to NodeInfo 2.1 server metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/nodeinfo.md) |
+| `/.well-known/webfinger` | Public resource descriptors looked up by URI. | L3 | C0 | HTTP adapter required | HTTP adapter required | [Guide](docs/standards/webfinger.md) |
+
+### APIs and artificial intelligence
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/agent-card.json` | Agent-to-Agent discovery metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/agent-card.json.md) |
+| `/.well-known/api-catalog` | JSON Linkset with a catalog Link on GET and HEAD in dynamic and generated Apache/Nginx hosting. | L2 | C0 | Static | Fields | [Guide](docs/standards/api-catalog.md) |
+
+### Open source and funding
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/funding-manifest-urls` | Links to project funding manifests. | L2 | C0 | Static | Fields | [Guide](docs/standards/funding-manifest-urls.md) |
+
+### Legacy and catalog-only resources
+
+| URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/.well-known/apple-developer-domain-association.txt` | Legacy Sign in with Apple association filename. | L0 | C0 | Catalog only | — | [Guide](docs/standards/apple-developer-domain-association.txt.md) |
+
+<!-- END GENERATED STANDARD CATALOG -->
+
+## Local development
+
+With `well-known` and `well-known-cli` in sibling directories, run the following
+from `well-known-cli`. The temporary Composer configuration assigns a development
+version to the local core snapshot for dependency resolution.
+
+```sh
+(
+  export COMPOSER_HOME="$(mktemp -d)"
+  trap 'rm -rf "$COMPOSER_HOME"' EXIT
+  cat > "$COMPOSER_HOME/config.json" <<'JSON'
+{"repositories":[{"type":"path","url":"../well-known","options":{"versions":{"alianet/well-known":"0.1.x-dev"},"symlink":false}}]}
+JSON
+  composer install --no-interaction --prefer-dist
+  php bin/well-known --help
+  composer qa
+  composer audit
+)
+```
+
+Composer writes dependency files under `vendor/` and a local lock file. The CLI
+has no install hooks. Installation and help leave application configuration and
+public files untouched. A consuming project uses `vendor/bin/well-known`.
+
+### Docker QA
+
+Run these commands from this package directory. The default Docker workflow
+resolves released Core from Packagist. Use separate copies for each PHP runtime;
+do not share lock files or vendor trees across incompatible platforms.
+
+```sh
+tools/test-php-version 8.3 --install-only
+tools/test-php-version 8.3
+tools/test-php-versions
+```
+
+`--install-only` leaves `vendor/` and `composer.lock` in the package directory
+for local use and IDE indexing. The command without the flag installs the
+dependencies and runs `composer qa`. Use an independent working copy for each runtime resolution.
+
+`tools/test-php-versions` runs QA for each version listed in `tools/php-versions`. With local dependencies installed, run `composer phpstan`,
+`composer phpcs` or `composer cs-check` for individual checks. Use `composer cs-fix`
+to apply formatting fixes.
+
+## Registry and configuration templates
+
+Run `well-known commands` to see the available commands.
+
+```sh
+well-known list --format=json
+well-known describe security.txt --format=json
+well-known search oauth --format=json
+well-known init --full
+well-known init --full --schema
+well-known init --profile=mobile --format=json
+well-known profile --format=json
+well-known profile security
+```
+
+`list` exposes the full offline IANA snapshot shipped by core and its vendor
+extensions. Entries are sorted by suffix. A null `status` identifies a vendor
+extension. `describe` accepts an exact suffix. `search` matches substrings of
+suffixes case-insensitively and returns an empty list when there are no matches.
+The catalog level is L0. A separate `staticDocumentReference` identifies an
+available core static document definition when one exists.
+
+`init --full` includes every static document definition present in the installed
+core. `profile` lists the available profiles. `profile NAME` and
+`init --profile=NAME` print the same template. Profiles include the applicable
+definitions available in Core.
+Templates contain only disabled settings and are printed to stdout. YAML includes
+comments with the definition references. Use `--format=json` for JSON or add
+`--schema` to `init` for a JSON Schema describing the disabled template.
+Configure real values using the relevant core document requirements before
+enabling an endpoint.
+
+## Configuration adapter
+
+`Alianet\WellKnownCli\ConfigurationLoader::load()` reads an explicitly selected
+local PHP, JSON, YAML or YML file into a PHP array for the core configuration
+API. Use string keys at the root. JSON requires an object, and an empty PHP
+array or YAML collection represents empty configuration. Install `symfony/yaml`
+in the consuming project to enable YAML. Use PHP configuration only when you
+trust the file, since loading it runs PHP code.
+
+CLI configuration uses the Core format: document fields sit beside `enabled`
+inside `endpoints`. Symfony Bundle configuration places document fields under
+`fields` and wraps its settings in `well_known`. These files are not interchangeable.
+For example, CLI JSON:
+
+```json
+{"endpoints":{"gpc.json":{"enabled":true,"gpc":true,"lastUpdate":"2026-01-01"}}}
+```
+
+The equivalent Bundle YAML:
+
+```yaml
+well_known:
+    origin: https://example.com
+    endpoints:
+        gpc.json:
+            enabled: true
+            fields:
+                gpc: true
+                lastUpdate: '2026-01-01'
+```
+
+When migrating, move document fields into or out of `fields` and add or remove
+the Bundle wrapper and adapter options. Use the CLI format for CLI commands.
+
+The shared exit codes are `0` for success, `1` for failure and `2` for invalid
+input. Configuration loading is also available as a library API.
+
+## CI
+
+CI resolves released Core from Packagist on PHP 8.3–8.6 with lowest and
+latest dependencies. Configured cells are not evidence of executed compatibility coverage.
+
+## Distribution check
+
+Run the consumer smoke test from a source checkout with PHP CLI and Composer.
+Use a CLI ZIP produced by `composer archive --format=zip` and supply its version
+explicitly. Core is acquired from Packagist using real release metadata.
+
+```sh
+tools/test-release-install 0.1.0 /path/to/cli.zip CLI_VERSION
+```
+
+The test installs into a temporary project and lets Composer resolve the runtime
+dependencies. It checks the Composer binary proxy, bundled registry, optional
+YAML diagnostics and static publication. Use release artifacts when verifying a
+release. Local preview ZIPs exercise packaging and the bundled source snapshots.
+
+## Static publishing
+
+Use `validate --config=well-known.json` to validate enabled documents. Add
+`--strict` to fail on core validation warnings. `render ID --config=well-known.json`
+writes the exact document bytes to stdout. Add `--origin` to check whether the
+enabled documents can be published statically. Use `--mode=dynamic` to assess
+HTTP publishing for the same fields. Both options are available to `doctor`
+with `--config`. See the [command reference](docs/commands.md) for diagnostics
+and exit codes.
+
+For filesystem commands, supply the configuration, public origin, existing
+canonical public root and existing canonical state directory outside the
+public root. Use a separate public root and state directory for each origin.
+
+```sh
+vendor/bin/well-known generate --config=well-known.json --origin=https://example.com \
+  --output=/srv/site/public --state-dir=/srv/site/well-known-state --dry-run
+```
+
+- `generate` publishes enabled documents. Repeat `--only=ID` to scope the
+  operation to enabled endpoints.
+- `--dry-run`, `--diff` and `--check` are read-only. `--diff` includes the
+  manifest, current and desired SHA-256 hashes. `--check` returns 1 for
+  pending changes. A full preview or check includes pending cleanup.
+- `status` displays pending publication and cleanup changes. `clean`
+  removes stale files owned by the core generator. `clean --dry-run`
+  previews cleanup.
+- `--force` returns 2 until core provides a safe force operation.
+
+Exit code 0 indicates success. Exit code 1 indicates an invalid document,
+publication conflict or failure, or pending changes under `--check`.
+Exit code 2 indicates invalid configuration input or command option values.
+Symfony Console reports argument parsing failures using its own exit code.
+
+### Developing against localhost
+
+For an enabled document in a local publication preview, run
+
+```sh
+vendor/bin/well-known validate --config=well-known.json \
+  --origin=http://localhost:8085 --validation-profile=development
+```
+
+Apply the same profile to `generate` and `server-config` for publication, or
+to `render` to print the document. With `--origin`, validation reports document validity, environment
+acceptance, standards compliance and production readiness. An accepted preview
+can still fail the strict publication checks. Live compliance and deployment
+readiness require separate verification.
+
+For production CI, use `validate --origin=https://example.com
+--validation-profile=strict --strict`. The `inspect` command uses its existing
+independent HTTPS inspection policy, including certificate verification and
+public-address restrictions.
+
+## Apache and Nginx configuration
+
+Generate the documents and the snippet with the same configuration and HTTPS
+origin. Run the snippet command without shell redirection to review its output.
+It writes to stdout and leaves the server configuration and publication state
+untouched.
+
+```sh
+vendor/bin/well-known server-config apache --config=well-known.json --origin=https://example.com
+vendor/bin/well-known server-config nginx --config=well-known.json --origin=https://example.com
+```
+
+The snippet serves the static publication plan at exact URI paths, with the
+Core media types, per-route cache and CORS policy, and
+`X-Content-Type-Options: nosniff`. API Catalog GET and HEAD include the Link
+derived from the configured anchor. Matrix client OPTIONS returns 204 with
+its CORS and Allow headers. Other configured routes allow GET and HEAD.
+Within `/.well-known/` it blocks directory-index requests for that root and
+access to dotfiles and common script extensions, including double-extension
+script names. The existing ACME and PKI validation locations keep responsibility
+for their own access and headers. An empty plan prints a comment. Add
+`--legacy-security-redirect` if you want `/security.txt` to return a 302 to the
+enabled `/.well-known/security.txt` on the configured HTTPS origin. Confirm that
+the legacy path is available before opting in.
+
+1. Save the reviewed snippet in a separate include file for the intended HTTPS
+   virtual host. Set its document root to the same canonical public directory
+   used by `generate`. Keep that directory writable only by trusted deployment
+   processes, with no symlinks in the managed paths. Keep directory listings
+   disabled and retain your existing ACME HTTP-01 routing on port 80.
+2. On Apache 2.4, include the snippet inside `<VirtualHost>` using `Include`.
+   Enable `mod_authz_core`, `mod_headers` and `mod_rewrite`. Configure
+   `TraceEnable off` in the virtual host for the same allowed methods as Core.
+   Apache can append an empty Allow field on 405 with TRACE disabled. Keep `MultiViews` and `.htaccess` overrides disabled for
+   managed files. Check that existing proxy, rewrite, alias and location
+   rules leave these paths available to the static handler.
+3. On Nginx, include the snippet inside the HTTPS `server` block. Place it before
+   competing regex locations, check for duplicate exact locations and review
+   any covering `^~` locations or server-level rewrites. Preserve any inherited
+   response headers you need, such as HSTS, in generated locations where
+   `add_header` changes inheritance on your version. Verify that custom script
+   handlers remain disabled for the static paths.
+4. Run `apachectl configtest` or `nginx -t` with the full configuration. Reload
+   through your usual deployment process after validation. Check the real HTTPS
+   URL with `curl -i` and `curl -I` for the expected body, MIME and cache headers.
+   Check the legacy redirect without following it if enabled. Verify the
+   existing ACME route, access controls and TLS in the target environment.
+
+The server handles URI normalization, conditional and range requests, and
+native error bodies. Nginx can omit Cache-Control for missing Matrix files.
+Review the effective headers if the virtual host, proxy or CDN modifies them.
+WebFinger and redirect-only discovery require HTTP publishing. The legacy
+security.txt redirect above is a separate, optional rule.
+
+The local HTTPS fixture uses installed CLI dependencies, OpenSSL, Python 3
+and pre-existing Docker images for PHP, Apache and Nginx. It runs both
+native configuration checkers and compares loopback responses against Core.
+Set `WK_FIXTURE_PUBLIC_PORT` to check a different configured anchor port.
+For a Debian-layout Apache image, set `WK_APACHE_LAYOUT=debian` and pass
+the image as the second argument.
+
+```sh
+tools/test-server-config YOUR_LOCAL_PHP_IMAGE
+```
+
+See the directive documentation for [Apache 2.4](https://httpd.apache.org/docs/2.4/mod/core.html)
+and [Nginx](https://nginx.org/en/docs/http/ngx_http_core_module.html).
+
+## Deployment inspection and configuration previews
+
+```sh
+vendor/bin/well-known doctor --config=well-known.json --format=json
+vendor/bin/well-known registry:info --format=json
+vendor/bin/well-known inspect https://example.com --config=well-known.json \
+  --configured-only --optional=gpc.json --format=json
+```
+
+`inspect` sends GET requests for enabled static endpoints in the core
+publication plan. The report includes the final HTTP status and compares the
+declared Content-Type and response bytes to the locally rendered document.
+Media type comparison ignores parameter spacing and order, accepts quoted
+parameter values, and compares type names, parameter names and charset values
+case-insensitively. Required parameters and their values must still match.
+Core validates the configured document as part of rendering, including expiry
+rules where applicable. A byte mismatch indicates a difference from the local
+plan. Use repeatable `--optional=ID` for enabled endpoints whose 404 and 410
+responses should be informational. Other checks still apply to those endpoints.
+A failed check returns 1. Invalid input or an unavailable transport returns 2.
+An empty publication plan returns an empty report without opening a connection.
+
+Inspection requires cURL and PHP process pipes on a Unix-like system. Doctor
+reports their absence and the absence of Symfony YAML as capability information.
+HTTPS uses the default port and certificate verification. Every hop resolves
+the same qualified hostname, rejects non-public answers and pins the connection
+to a validated address. Redirects accept same-origin absolute URLs and simple
+root-relative paths. The inspector allows up to 32 endpoints and three redirect
+hops per endpoint, with a shared 10-second budget, 2 seconds per DNS lookup and
+connection setup, and 16 KiB of headers and 256 KiB of body per response.
+Reports omit remote header values and response bodies.
+
+```sh
+vendor/bin/well-known configure gpc.json --config=well-known.json
+vendor/bin/well-known enable gpc.json --config=well-known.json --format=json
+vendor/bin/well-known disable gpc.json --config=well-known.json --format=json
+vendor/bin/well-known config:diff candidate.json --config=well-known.json --format=json
+vendor/bin/well-known config:upgrade --config=well-known.json --format=json
+```
+
+The configuration commands print a preview. Review the operations and apply
+them in your source file to retain its formatting and comments. Each operation
+contains an array of path segments and a proposed value for additions and
+replacements. The output can include configuration values. `configure` prompts
+for a JSON object of document fields, or accepts it via `--settings`. Supplied
+fields replace their previous values and omitted fields are preserved. Activation
+uses the core validator. `config:upgrade` proposes adding newly available static
+definitions as disabled entries and keeps settings for existing entries.
+
+### IDE authoring schema
+
+Run `well-known init --full --authoring-schema` to print the versioned JSON Schema for editable static configuration. Use `--profile=security` in place of `--full` to restrict the endpoint list. The existing `--schema` option continues to describe the disabled starter.
+
+Associate the exported file with your JSON or YAML configuration in your editor. Run `well-known validate` with the selected origin and validation profile to assess publication eligibility.
+
+### Configuration input limits
+
+JSON and YAML files are operator-selected local regular files, read through a
+bounded stream (262,144 bytes maximum, plus one byte for overflow detection).
+Symlinks to regular files remain supported; operators must control the containing
+directories. Stream wrappers, directories and special files are unsupported.
+These fixed limits are independent of validation profiles: at most 32 value edges
+from the root and 10,000 values including the root. Keys do not count as values.
+The byte cap bounds parser allocation before the decoded node count is checked;
+the node check is not an allocation quota or a CPU deadline. Parser-native depth
+checks run before the decoded-tree check. Starter templates (23 disabled
+resources, shallow mappings) fit comfortably; large embedded proofs should use
+separately managed resources rather than raising these limits.
+
+JSON syntax is validated by ext-json. Duplicate decoded member names at any
+object level, including Unicode-escaped equivalent names, are rejected rather
+than using last-member-wins behavior. Independent objects may reuse names.
+
+YAML requires a Symfony YAML build exposing the native nesting/alias limits and
+`PARSE_EXCEPTION_ON_ALIAS`; older builds fail closed with an upgrade diagnostic.
+No object, constant or custom-tag parsing is enabled. Duplicate keys and deprecated
+ambiguous syntax are rejected. The supported dialect deliberately excludes any
+occurrence of `&`, `*`, `!` or `<<`, even inside quoted strings, comments or block
+scalars. This excludes anchors, aliases, merges and tags before parsing. Use JSON
+for literal values containing these characters. This is an intentional compatibility
+restriction. Symfony's own nesting limit additionally applies to flow/block syntax.
+Parse errors do not include input text, filenames or chained parser exceptions.
+
+PHP configuration is trusted executable operator code loaded with `require`,
+with no resource sandbox, output suppression or secret-redaction guarantee for
+code that prints or logs. Never select PHP files from public uploads or untrusted
+sources. The JSON/YAML budgets do not apply to PHP execution. These configuration
+rules do not change Core wire parser contracts or qualify a public upload service.
+
+## License
+
+Owner-controlled code and documentation are licensed under the [MIT License](LICENSE).
+Third-party material retains its original copyright and license terms.

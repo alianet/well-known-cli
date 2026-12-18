@@ -1,0 +1,244 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnownCli;
+
+use Alianet\WellKnown\Capability\ResourceCatalog;
+use Alianet\WellKnown\Document\Standard;
+use Alianet\WellKnown\Registry\Entry;
+use Alianet\WellKnown\Registry\Registry;
+use InvalidArgumentException;
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Command\ListCommand;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+final class RegistryCommands
+{
+    public function register(Application $application): void
+    {
+        $commands = new ListCommand();
+        $commands->setName('commands');
+        $application->addCommands([
+            $commands,
+            $this->command('list', 'List registered suffixes and vendor extensions.'),
+            $this->command('describe', 'Describe a catalog suffix or a concrete resource.', 'id')
+                ->addOption('capability', null, InputOption::VALUE_NONE, 'Look up a concrete resource ID.'),
+            $this->command('search', 'Search catalog suffixes.', 'term'),
+            $this->command('init', 'Print a disabled configuration or its JSON Schema.')
+                ->addOption('full', null, InputOption::VALUE_NONE, 'Include every static document definition.')
+                ->addOption('profile', null, InputOption::VALUE_REQUIRED, 'Use a named profile.')
+                ->addOption('schema', null, InputOption::VALUE_NONE, 'Print the disabled template schema.')
+                ->addOption('authoring-schema', null, InputOption::VALUE_NONE, 'Print the editable authoring schema.'),
+            $this->command('profile', 'List profiles or print a disabled profile configuration.', 'name'),
+        ]);
+        $application->setDefaultCommand('commands');
+    }
+
+    private function command(string $name, string $description, ?string $argument = null): Command
+    {
+        $command = (new Command($name))
+            ->setDescription($description)
+            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'Output format.')
+            ->setCode(fn(InputInterface $input, OutputInterface $output): int => $this->run($name, $input, $output));
+        if ($argument !== null) {
+            $command->addArgument($argument, $name === 'profile' ? InputArgument::OPTIONAL : InputArgument::REQUIRED);
+        }
+
+        return $command;
+    }
+
+    private function run(string $name, InputInterface $input, OutputInterface $output): int
+    {
+        try {
+            $format = $input->getOption('format');
+            $body = match ($name) {
+                'init' => $this->init($input, $format),
+                'profile' => $this->profile($input, $format),
+                'describe' => $input->getOption('capability') === true
+                    ? $this->capability($input->getArgument('id'), $format)
+                    : $this->describe(Registry::default(), $input->getArgument('id'), $format),
+                default => $this->catalog($name, $input, $format),
+            };
+        } catch (InvalidArgumentException $exception) {
+            $errors = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+            $errors->writeln($exception->getMessage(), OutputInterface::OUTPUT_RAW);
+
+            return ExitCode::InvalidInput->value;
+        }
+
+        $output->write($body, false, OutputInterface::OUTPUT_RAW);
+
+        return ExitCode::Success->value;
+    }
+
+    private function catalog(string $name, InputInterface $input, mixed $format): string
+    {
+        self::checkFormat($format, 'text', 'json');
+        $registry = Registry::default();
+        $entries = $registry->all();
+        if ($name === 'search') {
+            $term = $input->getArgument('term');
+            if (!\is_string($term) || trim($term) === '') {
+                throw new InvalidArgumentException('Search term must not be blank.');
+            }
+
+            $entries = $registry->search($term);
+        }
+
+        if ($format === 'json') {
+            return self::json(array_map($this->row(...), $entries));
+        }
+
+        return $entries === [] ? '' : implode("\n", array_column($entries, 'suffix')) . "\n";
+    }
+
+    private function describe(Registry $registry, mixed $id, mixed $format): string
+    {
+        self::checkFormat($format, 'text', 'json');
+        $entry = \is_string($id) ? $registry->get($id) : null;
+        if ($entry === null) {
+            throw new InvalidArgumentException('Unknown catalog suffix.');
+        }
+
+        return self::describeRow($this->row($entry), $format);
+    }
+
+    private function capability(mixed $id, mixed $format): string
+    {
+        self::checkFormat($format, 'text', 'json');
+        $capability = \is_string($id) ? ResourceCatalog::get($id) : null;
+        if ($capability === null) {
+            throw new InvalidArgumentException('Unknown concrete resource ID.');
+        }
+
+        return self::describeRow([
+            'id' => $capability->id,
+            'basePath' => $capability->basePath,
+            'pathStrategy' => $capability->pathStrategy->value,
+            'classification' => $capability->classification,
+            'registrationSuffix' => $capability->registrationSuffix,
+            'specificationVersion' => $capability->specificationVersion,
+            'specificationReference' => $capability->specificationReference,
+            'implementationLevel' => $capability->implementationLevel,
+            'authoringCoverage' => $capability->authoringCoverage,
+            'consumerLevel' => $capability->consumerLevel->value,
+            'corePublicationModes' => array_column($capability->publicationModes(), 'value'),
+            'mediaType' => $capability->mediaType,
+            'httpMethods' => $capability->httpMethods(),
+        ], $format);
+    }
+
+    /** @param array<string, string|list<string>|null> $row */
+    private static function describeRow(array $row, mixed $format): string
+    {
+        if ($format === 'json') {
+            return self::json($row);
+        }
+
+        $lines = [];
+        foreach ($row as $key => $value) {
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            $lines[] = $key . ': ' . (\is_array($value) ? implode(', ', $value) : $value);
+        }
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    /** @return array<string, string|null> */
+    private function row(Entry $entry): array
+    {
+        $definition = Standard::tryFrom($entry->suffix);
+
+        return [
+            'suffix' => $entry->suffix,
+            'category' => $entry->category->value,
+            'status' => $entry->status?->value,
+            'reference' => $entry->reference,
+            'controller' => $entry->controller,
+            'relatedInformation' => $entry->relatedInformation,
+            'dateRegistered' => $entry->dateRegistered,
+            'dateModified' => $entry->dateModified,
+            'catalogLevel' => Entry::SUPPORT_LEVEL,
+            'staticDocumentReference' => $definition?->reference(),
+        ];
+    }
+
+    private function init(InputInterface $input, mixed $format): string
+    {
+        $full = $input->getOption('full') === true;
+        $profile = $input->getOption('profile');
+        if ($full === ($profile !== null)) {
+            throw new InvalidArgumentException('Specify exactly one of --full or --profile.');
+        }
+
+        $definitions = $full
+            ? ResourceCatalog::staticDocuments()
+            : self::findProfile($profile)->definitions();
+        $template = new ConfigurationTemplate($definitions);
+        if ($input->getOption('authoring-schema') === true) {
+            self::checkFormat($format, 'json');
+            if ($input->getOption('schema') === true) {
+                throw new InvalidArgumentException('Choose one schema export.');
+            }
+
+            return self::json($template->authoringSchema());
+        }
+
+        if ($input->getOption('schema') === true) {
+            self::checkFormat($format, 'json');
+
+            return self::json($template->schema());
+        }
+
+        return $this->template($template, $format);
+    }
+
+    private function profile(InputInterface $input, mixed $format): string
+    {
+        $name = $input->getArgument('name');
+        if ($name !== null) {
+            return $this->template(new ConfigurationTemplate(self::findProfile($name)->definitions()), $format);
+        }
+
+        self::checkFormat($format, 'text', 'json');
+        $profiles = array_column(Profile::cases(), 'value');
+
+        return $format === 'json' ? self::json($profiles) : implode("\n", $profiles) . "\n";
+    }
+
+    private function template(ConfigurationTemplate $template, mixed $format): string
+    {
+        self::checkFormat($format, 'yaml', 'json');
+
+        return $format === 'json' ? self::json($template->data()) : $template->yaml();
+    }
+
+    private static function findProfile(mixed $name): Profile
+    {
+        $profile = \is_string($name) ? Profile::tryFrom($name) : null;
+
+        return $profile ?? throw new InvalidArgumentException('Unknown configuration profile.');
+    }
+
+    private static function checkFormat(mixed $format, string ...$allowed): void
+    {
+        if ($format !== null && !\in_array($format, $allowed, true)) {
+            throw new InvalidArgumentException('Expected an output format of ' . implode(' or ', $allowed) . '.');
+        }
+    }
+
+    /** @param array<array-key, mixed> $data */
+    private static function json(array $data): string
+    {
+        return json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES) . "\n";
+    }
+}
