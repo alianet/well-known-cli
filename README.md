@@ -228,6 +228,10 @@ input. Configuration loading is also available as a library API.
 CI resolves released Core from Packagist on PHP 8.3–8.6 with lowest and
 latest dependencies. Configured cells are not evidence of executed compatibility coverage.
 
+CI generates Clover coverage with PCOV on PHP 8.3 (latest dependencies).
+It uploads the report to Codecov using the `CODECOV_TOKEN` Actions secret.
+Uploads are skipped for fork pull requests and Dependabot runs; upload errors fail CI.
+
 ## Distribution check
 
 Run the consumer smoke test from a source checkout with PHP CLI and Composer.
