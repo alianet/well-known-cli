@@ -248,6 +248,9 @@ final class RegistryCommands
 
     private static function lookupRequirement(string $id): ?string
     {
+        if ($id === 'ni') {
+            return 'Proxy GET/HEAD via server-config --services to an application provider that verifies the digest or redirects safely.';
+        }
         if ($id === 'genid') {
             return 'Proxy GET/HEAD RDF Skolem IRI lookups via server-config --services to an application provider. Unknown IDs return 404.';
         }

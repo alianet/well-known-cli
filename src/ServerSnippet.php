@@ -25,6 +25,7 @@ use Alianet\WellKnown\Http\IdpProxy;
 use Alianet\WellKnown\Http\LookingGlass;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
+use Alianet\WellKnown\Http\Ni;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -131,6 +132,13 @@ final class ServerSnippet
 
     private static function servicePath(string $suffix): ServicePath
     {
+        if ($suffix === 'ni') {
+            if (!class_exists(Ni::class)) {
+                throw new InvalidArgumentException('NI delegation requires compatible Core.');
+            }
+
+            return Ni::path();
+        }
         if ($suffix === 'genid') {
             if (!class_exists(Genid::class)) {
                 throw new InvalidArgumentException('Genid delegation requires compatible Core.');
@@ -362,8 +370,14 @@ final class ServerSnippet
         $pattern = '^' . $prefix . '(?:/|$)';
         $canonical = $prefix . '(?:/(?!\.(?:/|[? ]|$))(?![^/? ]*\.\.)[A-Za-z0-9._~-]+)*';
         $match = '^(/\.well-known/' . $path->suffix . '(?:/[A-Za-z0-9._~-]+)*)$';
-        if ($path->suffix === 'genid' || $path->suffix === 'looking-glass') {
-            $canonical = $path->suffix === 'genid' ? $prefix . '/' . Genid::ID_PATTERN : $prefix . '/' . LookingGlass::commandPattern($path);
+        $segments = match ($path->suffix) {
+            'ni' => Ni::pairPattern(),
+            'genid' => Genid::ID_PATTERN,
+            'looking-glass' => LookingGlass::commandPattern($path),
+            default => null,
+        };
+        if ($segments !== null) {
+            $canonical = $prefix . '/' . $segments;
             $pattern = '^' . $canonical . '$';
             $match = '^(' . $canonical . ')$';
         } elseif (self::exact($path)) {

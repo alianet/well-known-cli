@@ -32,6 +32,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/edhoc',
             '/public/.well-known/est',
             '/public/.well-known/genid',
+            '/public/.well-known/ni',
             '/public/.well-known/hoba',
             '/public/.well-known/idp-proxy',
             '/public/.well-known/looking-glass',
@@ -238,6 +239,7 @@ final class PublishingCommandsTest extends TestCase
         file_put_contents($public . '/edhoc', 'external');
         file_put_contents($public . '/est', 'external');
         file_put_contents($public . '/genid', 'external');
+        file_put_contents($public . '/ni', 'external');
         file_put_contents($public . '/hoba', 'external');
         file_put_contents($public . '/idp-proxy', 'external');
         file_put_contents($public . '/looking-glass', 'external');
@@ -280,6 +282,7 @@ final class PublishingCommandsTest extends TestCase
         self::assertSame('external', file_get_contents($public . '/edhoc'));
         self::assertSame('external', file_get_contents($public . '/est'));
         self::assertSame('external', file_get_contents($public . '/genid'));
+        self::assertSame('external', file_get_contents($public . '/ni'));
         self::assertSame('external', file_get_contents($public . '/hoba'));
         self::assertSame('external', file_get_contents($public . '/idp-proxy'));
         self::assertSame('external', file_get_contents($public . '/looking-glass'));

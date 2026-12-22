@@ -111,7 +111,7 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","ni":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
 mkdir -p "$fixture/backend/.well-known/hoba"
@@ -124,6 +124,9 @@ mkdir -p "$fixture/backend/.well-known/idp-proxy"
 printf script > "$fixture/backend/.well-known/idp-proxy/v2"
 printf unexpected > "$fixture/backend/.well-known/idp-proxy/default"
 mkdir -p "$fixture/backend/.well-known/genid/nested"
+mkdir -p "$fixture/backend/.well-known/ni/sha-256-32"
+printf "Hello World!" > "$fixture/backend/.well-known/ni/sha-256-32/f4OxZQ"
+printf unexpected > "$fixture/backend/.well-known/ni/sha-256-32/f4OxZR"
 printf rdf-route > "$fixture/backend/.well-known/genid/a-1"
 printf unexpected > "$fixture/backend/.well-known/genid/nested/item"
 printf unexpected > "$fixture/backend/.well-known/cyclic-trigger/other"
@@ -261,6 +264,10 @@ check_server() {
     test "$(cat "$fixture/body")" = script
     request 404 /.well-known/idp-proxy/default
     request 400 /.well-known/idp-proxy/%762
+    request 200 /.well-known/ni/sha-256-32/f4OxZQ?ct=text/plain
+    test "$(cat "$fixture/body")" = "Hello World!"
+    request 404 /.well-known/ni/sha-256-32/f4OxZR
+    request 400 /.well-known/ni/sha-256-32/%664OxZQ
     request 200 /.well-known/genid/a-1
     test "$(cat "$fixture/body")" = rdf-route
     request 404 /.well-known/genid/nested/item

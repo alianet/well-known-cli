@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe, validate and proxy canonical RFC 6920 object names.
+
 - Validate Mercure hub origins and proxy unbuffered event streams.
 
 - Validate MASQUE delegation and generate HTTP/1.1 Upgrade rules for Apache and Nginx.

@@ -98,6 +98,7 @@ For [HOBA](standards/hoba.md), proxy only register, logout and getchal to a trus
 For [WebRTC IdP proxy](standards/idp-proxy.md), set an HTTPS upstream and an optional list of protocols.
 For [Looking Glass](standards/looking-glass.md), set the HTTPS origin of a trusted v1 application.
 For [genid](standards/genid.md), only a single canonical identifier segment is proxied.
+For [ni](standards/ni.md), only supported algorithm and digest pairs are proxied.
 
 Use a trusted destination. Paths, userinfo, variables, query strings, fragments
 and the public origin itself are rejected. Verify DNS and avoid indirect loops.

@@ -55,6 +55,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/hoba/{operation}` | Origin-bound authentication with application-managed keys and challenges. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/hoba.md) |
 | `/.well-known/idp-proxy/{protocol}` | Application JavaScript for WebRTC identity providers. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/idp-proxy.md) |
 | `/.well-known/jwks.json` | Public JSON Web Key Set at a conventional path. | L2 | C0 | Static | Fields | [Guide](docs/standards/jwks.json.md) |
+| `/.well-known/ni/{algorithm}/{digest}` | Retrieval of public objects by digest. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/ni.md) |
 | `/.well-known/nostr.json` | Nostr names, public keys and relay hints with browser CORS. | L2 | C0 | Static | Fields | [Guide](docs/standards/nostr.json.md) |
 | `/.well-known/oauth-authorization-server` | OAuth authorization server metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-authorization-server.md) |
 | `/.well-known/oauth-protected-resource` | OAuth protected resource metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-protected-resource.md) |

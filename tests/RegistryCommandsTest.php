@@ -6,6 +6,7 @@ namespace Alianet\WellKnownCli\Tests;
 
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Http\Genid;
+use Alianet\WellKnown\Http\Ni;
 use Alianet\WellKnown\Registry\Registry;
 use Alianet\WellKnownCli\Profile;
 use PHPUnit\Framework\TestCase;
@@ -79,9 +80,9 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
             self::assertNotEmpty($row['specificationReference']);
 
-            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
+            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
                 self::assertStringNotContainsString('"' . $id . '"', $template);
-                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
+                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
                     self::assertStringContainsString('application provider', $output);
                 }
 
@@ -344,39 +345,12 @@ final class RegistryCommandsTest extends TestCase
 
     public function testGenidDelegation(): void
     {
-        $config = sys_get_temp_dir() . '/genid-' . bin2hex(random_bytes(6)) . '.json';
-        $services = $config . '.json';
-        try {
-            file_put_contents($config, '{}');
-            file_put_contents($services, '{"genid":"https://backend:8080"}');
-            $args = ['--config=' . $config, '--services=' . $services];
-            $host = '--origin=https://example.org';
-            foreach ([[], ['--capability']] as $options) {
-                self::assertStringContainsString('Skolem', $this->runCli('describe', 'genid', ...$options)[0]);
-            }
-            [, $message, $exit] = $this->runCli('validate', $host, ...$args);
-            self::assertSame(0, $exit);
-            self::assertStringContainsString('accepted', $message);
-            foreach (['strict' => 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
-                self::assertSame($expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
-            }
-            foreach (['apache', 'nginx'] as $server) {
-                [$out, $error, $exit] = $this->runCli('server-config', $server, $host, ...$args);
-                self::assertSame(0, $exit, $error);
-                self::assertStringContainsString('/\.well-known/genid/' . Genid::ID_PATTERN . '$', $out);
-                self::assertStringContainsString('https://backend:8080', $out);
-            }
-            self::assertSame(2, $this->runCli('render', 'genid', '--config=' . $config)[2]);
-            foreach (['https://EXAMPLE.org:443', 'https://backend/path', [], "http://backend\n", '-----BEGIN PRIVATE KEY-----'] as $invalid) {
-                file_put_contents($services, json_encode(['genid' => $invalid], \JSON_THROW_ON_ERROR));
-                [, $error, $exit] = $this->runCli('validate', $host, ...$args);
-                self::assertSame(2, $exit);
-                self::assertStringNotContainsString('PRIVATE KEY', $error);
-            }
-        } finally {
-            unlink($config);
-            unlink($services);
-        }
+        $this->checkLookupDelegation('genid', 'Skolem', Genid::ID_PATTERN);
+    }
+
+    public function testNiDelegation(): void
+    {
+        $this->checkLookupDelegation('ni', 'digest', Ni::pairPattern());
     }
 
     public function testEstDelegation(): void
@@ -786,6 +760,43 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame(2, $status);
             self::assertSame('', $output);
             self::assertNotSame('', $errors);
+        }
+    }
+
+    private function checkLookupDelegation(string $id, string $description, string $pattern): void
+    {
+        $config = sys_get_temp_dir() . '/' . $id . '-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, json_encode([$id => 'https://backend:8080'], \JSON_THROW_ON_ERROR));
+            $args = ['--config=' . $config, '--services=' . $services];
+            $host = '--origin=https://example.org';
+            foreach ([[], ['--capability']] as $options) {
+                self::assertStringContainsString($description, $this->runCli('describe', $id, ...$options)[0]);
+            }
+            [, $message, $exit] = $this->runCli('validate', $host, ...$args);
+            self::assertSame(0, $exit);
+            self::assertStringContainsString('accepted', $message);
+            foreach (['strict' => 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
+                self::assertSame($expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
+            }
+            foreach (['apache', 'nginx'] as $server) {
+                [$out, $error, $exit] = $this->runCli('server-config', $server, $host, ...$args);
+                self::assertSame(0, $exit, $error);
+                self::assertStringContainsString('/\.well-known/' . $id . '/' . $pattern . '$', $out);
+                self::assertStringContainsString('https://backend:8080', $out);
+            }
+            self::assertSame(2, $this->runCli('render', $id, '--config=' . $config)[2]);
+            foreach (['https://EXAMPLE.org:443', 'https://backend/path', [], "http://backend\n", '-----BEGIN PRIVATE KEY-----'] as $invalid) {
+                file_put_contents($services, json_encode([$id => $invalid], \JSON_THROW_ON_ERROR));
+                [, $error, $exit] = $this->runCli('validate', $host, ...$args);
+                self::assertSame(2, $exit);
+                self::assertStringNotContainsString('PRIVATE KEY', $error);
+            }
+        } finally {
+            unlink($config);
+            unlink($services);
         }
     }
 
