@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include related-website-set.json in the security profile and static publishing commands.
+
 - Include supplied Privacy Sandbox attestations in the security profile and static publishing commands.
 
 - Include mud in the security profile and publish supplied files with their selected media type.

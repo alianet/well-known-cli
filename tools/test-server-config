@@ -43,6 +43,11 @@ $endpoints = [
         'mediaType' => 'application/json',
         'content' => file_get_contents('/cli/tests/attestations.json'),
     ],
+    'related-website-set.json' => [
+        'enabled' => true,
+        'mediaType' => 'application/json',
+        'content' => file_get_contents('/cli/tests/related-website-set.json'),
+    ],
     'mud' => ['enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{}'],
     'security.txt' => [
         'enabled' => true,
@@ -466,6 +471,9 @@ PHP
     request 200 /.well-known/privacy-sandbox-attestations.json
     cmp "$fixture/body" "$project/tests/attestations.json"
     request 404 /.well-known/privacy-sandbox-attestations.json/extra
+    request 200 /.well-known/related-website-set.json
+    cmp "$fixture/body" "$project/tests/related-website-set.json"
+    request 404 /.well-known/related-website-set.json/extra
     request 200 /.well-known/mud
     cmp "$fixture/body" "$fixture/public/.well-known/mud"
     grep -Fiqx "Content-Type: application/mud+json"$'\r' "$fixture/headers"
@@ -511,7 +519,7 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
-                 'mud', 'privacy-sandbox-attestations.json', 'oauth-protected-resource'):
+                 'mud', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

@@ -748,6 +748,7 @@ final class RegistryCommandsTest extends TestCase
                 'http-opportunistic' => ['enabled' => false],
                 'mud' => ['enabled' => false],
                 'privacy-sandbox-attestations.json' => ['enabled' => false],
+                'related-website-set.json' => ['enabled' => false],
             ]],
             json_decode($profile, true, flags: \JSON_THROW_ON_ERROR),
         );

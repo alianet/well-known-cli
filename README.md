@@ -45,6 +45,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/http-opportunistic` | HTTP origins for opportunistic encryption (Historic). | L2 | C0 | Static | Fields | [Guide](docs/standards/http-opportunistic.md) |
 | `/.well-known/mud` | Manufacturer Usage Description file at the withdrawn registration. | L2 | C0 | Static | Fields | [Guide](docs/standards/mud.md) |
 | `/.well-known/privacy-sandbox-attestations.json` | Google Privacy Sandbox attestation file (deprecated). | L2 | C0 | Static | Fields | [Guide](docs/standards/privacy-sandbox-attestations.json.md) |
+| `/.well-known/related-website-set.json` | Related Website Set primary or member file (deprecated). | L2 | C0 | Static | Fields | [Guide](docs/standards/related-website-set.json.md) |
 | `/.well-known/security.txt` | Vulnerability disclosure contacts and policy. | L2 | C0 | Static | Fields | [Guide](docs/standards/security.txt.md) |
 | `/.well-known/tdmrep.json` | Text and data mining reservation rules. | L2 | C0 | Static | Fields | [Guide](docs/standards/tdmrep.json.md) |
 

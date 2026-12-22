@@ -38,6 +38,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/hoba',
             '/public/.well-known/mud',
             '/public/.well-known/privacy-sandbox-attestations.json',
+            '/public/.well-known/related-website-set.json',
             '/public/.well-known/http-opportunistic',
             '/public/.well-known/idp-proxy',
             '/public/.well-known/looking-glass',
@@ -70,6 +71,12 @@ final class PublishingCommandsTest extends TestCase
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testRelatedWebsiteSetFile(): void
+    {
+        $body = (string) file_get_contents(__DIR__ . '/related-website-set.json');
+        $this->checkFile('related-website-set.json', 'deprecated', $body);
     }
 
     public function testPrivacySandboxFile(): void
