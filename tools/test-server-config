@@ -111,9 +111,12 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
+mkdir -p "$fixture/backend/.well-known/genid/nested"
+printf rdf-route > "$fixture/backend/.well-known/genid/a-1"
+printf unexpected > "$fixture/backend/.well-known/genid/nested/item"
 printf unexpected > "$fixture/backend/.well-known/cyclic-trigger/other"
 for profile in devices unknown; do
     mkdir -p "$fixture/backend/.well-known/est/$profile"
@@ -234,6 +237,10 @@ check_server() {
     test "$(cat "$fixture/body")" = est-route
     request 404 /.well-known/est/unknown/cacerts
     request 404 /.well-known/est/item
+    request 200 /.well-known/genid/a-1
+    test "$(cat "$fixture/body")" = rdf-route
+    request 404 /.well-known/genid/nested/item
+    request 400 /.well-known/genid/%61-1
     request 400 /.well-known/coap
     request 400 /.well-known/coap?bad -H "Upgrade: websocket"
     request 404 /.well-known/coap/child

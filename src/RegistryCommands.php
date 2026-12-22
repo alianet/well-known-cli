@@ -222,6 +222,15 @@ final class RegistryCommands
             return 'Delegate BRSKI operations via server-config --services. The application provider validates artifacts and decides vouchers. '
                 . 'Only requestvoucher supports redirect.';
         }
+
+        return self::lookupRequirement($id);
+    }
+
+    private static function lookupRequirement(string $id): ?string
+    {
+        if ($id === 'genid') {
+            return 'Proxy GET/HEAD RDF Skolem IRI lookups via server-config --services to an application provider. Unknown IDs return 404.';
+        }
         if ($id === 'appspecific') {
             return 'Map each lowercase reverse DNS name to an application provider via server-config --services.';
         }

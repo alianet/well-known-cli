@@ -94,6 +94,7 @@ For service-only hosting use `{}` as the document configuration. The separate
 operator file maps reserved suffixes to fixed upstream origins, for example
 `{"est":"https://backend:8443"}` on an isolated local network. Only configured
 namespaces are proxied. The CLI makes no upstream connection.
+For [genid](standards/genid.md), only a single canonical identifier segment is proxied.
 
 Use a trusted destination. Paths, userinfo, variables, query strings, fragments
 and the public origin itself are rejected. Verify DNS and avoid indirect loops.

@@ -19,6 +19,7 @@ use Alianet\WellKnown\Http\CyclicTrigger;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Est;
+use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -124,6 +125,13 @@ final class ServerSnippet
 
     private static function servicePath(string $suffix): ServicePath
     {
+        if ($suffix === 'genid') {
+            if (!class_exists(Genid::class)) {
+                throw new InvalidArgumentException('Genid delegation requires compatible Core.');
+            }
+
+            return Genid::path();
+        }
         if ($suffix !== 'cyclic-trigger') {
             return new ServicePath($suffix);
         }
@@ -269,7 +277,9 @@ final class ServerSnippet
         $proxied = [];
         $exact = '';
         foreach ($proxies as [$path]) {
-            if (!self::exact($path)) {
+            if ($path->suffix === 'genid') {
+                $exact .= '(?!/\.well-known/genid/' . Genid::ID_PATTERN . '$)';
+            } elseif (!self::exact($path)) {
                 $proxied[] = $path->suffix;
             } elseif (preg_match('~^' . self::UNSAFE_SEGMENT . '~D', basename($path->template)) === 1) {
                 $exact .= '(?!' . str_replace('.', '\\.', $path->template) . '$)';
@@ -344,7 +354,11 @@ final class ServerSnippet
         $pattern = '^' . $prefix . '(?:/|$)';
         $canonical = $prefix . '(?:/(?!\.(?:/|[? ]|$))(?![^/? ]*\.\.)[A-Za-z0-9._~-]+)*';
         $match = '^(/\.well-known/' . $path->suffix . '(?:/[A-Za-z0-9._~-]+)*)$';
-        if (self::exact($path)) {
+        if ($path->suffix === 'genid') {
+            $canonical = $prefix . '/' . Genid::ID_PATTERN;
+            $pattern = '^' . $canonical . '$';
+            $match = '^(' . $canonical . ')$';
+        } elseif (self::exact($path)) {
             $canonical = str_replace('.', '\\.', $path->template);
             $pattern = '^' . $canonical . '$';
             $match = '^(' . $canonical . ')$';
