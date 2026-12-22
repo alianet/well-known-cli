@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include supplied Privacy Sandbox attestations in the security profile and static publishing commands.
+
 - Include mud in the security profile and publish supplied files with their selected media type.
 
 - Support http-opportunistic in the security profile and static publishing commands.

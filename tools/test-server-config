@@ -38,6 +38,11 @@ $endpoints = [
     'caldav' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/dav/calendar'],
     'carddav' => ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://dav.example.org/contacts?x=1&y=2'],
     'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/account/password'],
+    'privacy-sandbox-attestations.json' => [
+        'enabled' => true,
+        'mediaType' => 'application/json',
+        'content' => file_get_contents('/cli/tests/attestations.json'),
+    ],
     'mud' => ['enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{}'],
     'security.txt' => [
         'enabled' => true,
@@ -458,6 +463,9 @@ PHP
     request 404 /.well-known/est/%2569tem
     request 400 /.well-known/est/devices/%63acerts
     request 404 /.well-known/est-other/item
+    request 200 /.well-known/privacy-sandbox-attestations.json
+    cmp "$fixture/body" "$project/tests/attestations.json"
+    request 404 /.well-known/privacy-sandbox-attestations.json/extra
     request 200 /.well-known/mud
     cmp "$fixture/body" "$fixture/public/.well-known/mud"
     grep -Fiqx "Content-Type: application/mud+json"$'\r' "$fixture/headers"
@@ -503,7 +511,7 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
-                 'mud', 'oauth-protected-resource'):
+                 'mud', 'privacy-sandbox-attestations.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

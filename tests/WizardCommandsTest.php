@@ -30,6 +30,25 @@ final class WizardCommandsTest extends TestCase
         unlink($this->path);
     }
 
+    public function testInspectAttestationDetectsOneExtraByte(): void
+    {
+        $body = (string) file_get_contents(__DIR__ . '/attestations.json');
+        file_put_contents($this->path, json_encode(['endpoints' => ['privacy-sandbox-attestations.json' => [
+            'enabled' => true, 'mediaType' => 'application/json', 'content' => $body,
+        ]]], \JSON_THROW_ON_ERROR));
+        foreach ([$body, $body . ' '] as $code => $bytes) {
+            $tester = $this->tester(new Inspector(
+                static fn(): array => ['93.184.216.34'],
+                static fn(): Response => new Response(200, ['content-type' => ['application/json'], 'cache-control' => ['no-store']], $bytes),
+            ));
+            self::assertSame($code, $tester->run([
+                'command' => 'inspect', 'origin' => 'https://example.com', '--config' => $this->path,
+                '--format' => 'json', '--configured-only' => true,
+            ]));
+            self::assertStringContainsString($code === 0 ? '"result":"ok"' : '"result":"content_mismatch"', $tester->getDisplay());
+        }
+    }
+
     public function testInspectMudFile(): void
     {
         file_put_contents($this->path, '{"endpoints":{"mud":{"enabled":true,"mediaType":"application/mud+json","content":"{}"}}}');

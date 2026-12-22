@@ -37,6 +37,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
             '/public/.well-known/mud',
+            '/public/.well-known/privacy-sandbox-attestations.json',
             '/public/.well-known/http-opportunistic',
             '/public/.well-known/idp-proxy',
             '/public/.well-known/looking-glass',
@@ -71,31 +72,17 @@ final class PublishingCommandsTest extends TestCase
         }
     }
 
+    public function testPrivacySandboxFile(): void
+    {
+        $body = (string) file_get_contents(__DIR__ . '/attestations.json');
+        $this->checkFile('privacy-sandbox-attestations.json', 'deprecated', $body . "\r\n");
+    }
+
     public function testMudFile(): void
     {
         $body = "{ \"device\": true }\r\n";
+        $this->checkFile('mud', 'obsoleted', $body);
         $config = '--config=' . $this->configure(['mud' => [
-            'enabled' => true, 'mediaType' => 'application/json', 'content' => $body,
-        ]]);
-        $host = '--origin=https://example.com';
-        self::assertStringContainsString('obsoleted', $this->runCli('describe', 'mud')[0]);
-        [$output, $errors, $code] = $this->runCli('validate', $config, $host);
-        self::assertSame(0, $code, $errors);
-        self::assertStringContainsString('deprecated_registration', $output . $errors);
-        self::assertSame(1, $this->runCli('validate', $config, $host, '--strict')[2]);
-        self::assertSame($body, $this->runCli('render', 'mud', $config)[0]);
-        $root = $this->root . '/public';
-        self::assertSame(0, $this->runCli('generate', $config, $host, '--output=' . $root, '--state-dir=' . $this->root . '/state')[2]);
-        self::assertSame($body, file_get_contents($root . '/.well-known/mud'));
-        foreach (['apache', 'nginx'] as $server) {
-            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
-            self::assertSame(0, $code, $errors);
-            self::assertStringContainsString('application/json', $snippet);
-            $uri = '/.well-known/mud';
-            self::assertStringContainsString($server === 'apache' ? preg_quote($uri) : $uri, $snippet);
-        }
-
-        $this->configure(['mud' => [
             'enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{"x":"-----BEGIN PRIVATE KEY-----"}',
         ]]);
         [$output, $errors, $code] = $this->runCli('render', 'mud', $config);
@@ -446,5 +433,29 @@ final class PublishingCommandsTest extends TestCase
         self::assertIsString($stderr);
 
         return [$stdout, $stderr, $status];
+    }
+
+    private function checkFile(string $id, string $status, string $body): void
+    {
+        $config = '--config=' . $this->configure([$id => [
+            'enabled' => true, 'mediaType' => 'application/json', 'content' => $body,
+        ]]);
+        $host = '--origin=https://example.com';
+        self::assertStringContainsString($status, $this->runCli('describe', $id)[0]);
+        [$output, $errors, $code] = $this->runCli('validate', $config, $host);
+        self::assertSame(0, $code, $errors);
+        self::assertStringContainsString('deprecated_registration', $output . $errors);
+        self::assertSame(1, $this->runCli('validate', $config, $host, '--strict')[2]);
+        self::assertSame($body, $this->runCli('render', $id, $config)[0]);
+        $root = $this->root . '/public';
+        self::assertSame(0, $this->runCli('generate', $config, $host, '--output=' . $root, '--state-dir=' . $this->root . '/state')[2]);
+        self::assertSame($body, file_get_contents($root . '/.well-known/' . $id));
+        foreach (['apache', 'nginx'] as $server) {
+            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
+            self::assertSame(0, $code, $errors);
+            self::assertStringContainsString('application/json', $snippet);
+            $uri = '/.well-known/' . $id;
+            self::assertStringContainsString($server === 'apache' ? preg_quote($uri) : $uri, $snippet);
+        }
     }
 }
