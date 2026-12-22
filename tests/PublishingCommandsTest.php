@@ -34,6 +34,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/est',
             '/public/.well-known/genid',
             '/public/.well-known/ni',
+            '/public/.well-known/ohttp-gateway',
             '/public/.well-known/stun-key',
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
@@ -315,6 +316,7 @@ final class PublishingCommandsTest extends TestCase
         file_put_contents($public . '/est', 'external');
         file_put_contents($public . '/genid', 'external');
         file_put_contents($public . '/ni', 'external');
+        file_put_contents($public . '/ohttp-gateway', 'external');
         file_put_contents($public . '/stun-key', 'external');
         file_put_contents($public . '/thread', 'external');
         file_put_contents($public . '/hoba', 'external');
@@ -363,6 +365,7 @@ final class PublishingCommandsTest extends TestCase
         self::assertSame('external', file_get_contents($public . '/est'));
         self::assertSame('external', file_get_contents($public . '/genid'));
         self::assertSame('external', file_get_contents($public . '/ni'));
+        self::assertSame('external', file_get_contents($public . '/ohttp-gateway'));
         self::assertSame('external', file_get_contents($public . '/stun-key'));
         self::assertSame('external', file_get_contents($public . '/thread'));
         self::assertSame('external', file_get_contents($public . '/hoba'));

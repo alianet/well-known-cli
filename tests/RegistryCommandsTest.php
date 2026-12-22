@@ -81,9 +81,9 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
             self::assertNotEmpty($row['specificationReference']);
 
-            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'pki-validation', 'ni', 'stun-key', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
+            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'pki-validation', 'ni', 'ohttp-gateway', 'stun-key', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
                 self::assertStringNotContainsString('"' . $id . '"', $template);
-                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'pki-validation', 'ni', 'stun-key', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
+                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'pki-validation', 'ni', 'ohttp-gateway', 'stun-key', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
                     self::assertStringContainsString('application provider', $output);
                 }
 
@@ -363,6 +363,12 @@ final class RegistryCommandsTest extends TestCase
     public function testStunKeyDelegation(): void
     {
         $this->checkLookupDelegation('stun-key', 'mutual TLS', '');
+    }
+
+    public function testOhttpGatewayDelegation(): void
+    {
+        self::assertStringNotContainsString('ohttp-gateway', $this->runCli('init', '--full', '--format=json')[0]);
+        $this->checkLookupDelegation('ohttp-gateway', 'message/ohttp-req', '');
     }
 
     public function testEstDelegation(): void
@@ -811,7 +817,7 @@ final class RegistryCommandsTest extends TestCase
             if ($id === 'thread') {
                 self::assertStringContainsString('format is not validated', $message);
             }
-            foreach (['strict' => $id === 'pki-validation' ? 2 : 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
+            foreach (['strict' => \in_array($id, ['ohttp-gateway', 'pki-validation'], true) ? 2 : 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
                 self::assertSame($id === 'stun-key' ? 2 : $expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
             }
             foreach (['apache', 'nginx'] as $server) {
@@ -821,7 +827,7 @@ final class RegistryCommandsTest extends TestCase
                 self::assertStringContainsString('https://backend:8080', $out);
             }
             self::assertSame(2, $this->runCli('render', $id, '--config=' . $config)[2]);
-            $invalidTargets = $id === 'stun-key' ? ['http://backend', ['private_key' => '-----BEGIN PRIVATE KEY-----']] : [];
+            $invalidTargets = \in_array($id, ['ohttp-gateway', 'stun-key'], true) ? ['http://backend', ['private_key' => '-----BEGIN PRIVATE KEY-----']] : [];
             foreach ([...$invalidTargets, 'https://EXAMPLE.org:443', 'https://backend/path', [], "http://backend\n", '-----BEGIN PRIVATE KEY-----'] as $invalid) {
                 file_put_contents($services, json_encode([$id => $invalid], \JSON_THROW_ON_ERROR));
                 [, $error, $exit] = $this->runCli('validate', $host, ...$args);

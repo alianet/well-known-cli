@@ -244,6 +244,10 @@ final class RegistryCommands
             return 'Proxy GET/HEAD with service and name via server-config --services. Require mutual TLS and an application provider '
                 . 'that authorizes the certificate and returns application/json with no-store. Disable logging and buffering.';
         }
+        if ($id === 'ohttp-gateway') {
+            return 'Proxy GET/HEAD (Accept: application/ohttp-keys) and POST (message/ohttp-req to message/ohttp-res) '
+                . 'via server-config --services. The application provider handles encryption and sends no-store.';
+        }
         if ($id === 'ni') {
             return 'Proxy GET/HEAD via server-config --services to an application provider that verifies the digest or redirects safely.';
         }

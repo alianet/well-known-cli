@@ -23,6 +23,7 @@ use Alianet\WellKnown\Http\LookingGlass;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Ni;
+use Alianet\WellKnown\Http\OhttpGateway;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\PkiValidation;
 use Alianet\WellKnown\Http\ResponsePolicy;
@@ -34,7 +35,7 @@ use InvalidArgumentException;
 
 final class ServerSnippet
 {
-    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class, 'masque' => Masque::class, 'mercure' => Mercure::class, 'stun-key' => StunKey::class];
+    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class, 'masque' => Masque::class, 'mercure' => Mercure::class, 'ohttp-gateway' => OhttpGateway::class, 'stun-key' => StunKey::class];
     private const string UNSAFE_SEGMENT
         = '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$)';
 
@@ -257,7 +258,7 @@ final class ServerSnippet
     }
 
     /**
-     * @param class-string<Brski|Hoba|LookingGlass|Masque|StunKey|Mercure> $service
+     * @param class-string<Brski|Hoba|LookingGlass|Masque|OhttpGateway|StunKey|Mercure> $service
      * @return list<array{ServicePath, Origin}>
      */
     private function operationProxies(string $origin, mixed $target, string $service): array
@@ -271,7 +272,7 @@ final class ServerSnippet
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $service::paths());
     }
 
-    /** @param class-string<Est|Brski|Hoba|LookingGlass|Masque|StunKey|Mercure|IdpProxy> $service */
+    /** @param class-string<Est|Brski|Hoba|LookingGlass|Masque|OhttpGateway|StunKey|Mercure|IdpProxy> $service */
     private function checkTransport(string $origin, Origin $upstream, string $service): void
     {
         foreach ([Origin::fromString($origin), $upstream] as $host) {
@@ -297,7 +298,7 @@ final class ServerSnippet
 
     private static function exact(ServicePath $path): bool
     {
-        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap', 'mercure', 'stun-key', 'thread'], true);
+        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap', 'mercure', 'ohttp-gateway', 'stun-key', 'thread'], true);
     }
 
     /** @return list<array{ServicePath, Origin}> */

@@ -101,6 +101,7 @@ For [CoRE simple registration](standards/rd.md), use `describe rd`. HTTP delegat
 For [Thread](standards/thread.md), delegate only the exact path for HTTP deployments. The format is not validated.
 For [genid](standards/genid.md), only a single canonical identifier segment is proxied.
 For [PKI validation](standards/pki-validation.md), delegate a single CA filename to an isolated backend.
+For [OHTTP](standards/ohttp-gateway.md), delegate only the exact gateway path to an isolated HTTPS upstream.
 For [STUN keys](standards/stun-key.md), require mutual TLS and application authorization on the exact service path.
 
 For [ni](standards/ni.md), only supported algorithm and digest pairs are proxied.

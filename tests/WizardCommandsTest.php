@@ -220,6 +220,7 @@ final class WizardCommandsTest extends TestCase
             self::assertStringNotContainsString('/genid', $tester->getDisplay());
             self::assertStringNotContainsString('/pki-validation', $tester->getDisplay());
             self::assertStringNotContainsString('/ni', $tester->getDisplay());
+            self::assertStringNotContainsString('/ohttp-gateway', $tester->getDisplay());
             self::assertStringNotContainsString('/stun-key', $tester->getDisplay());
             self::assertStringNotContainsString('/thread', $tester->getDisplay());
             self::assertStringNotContainsString('/hoba', $tester->getDisplay());

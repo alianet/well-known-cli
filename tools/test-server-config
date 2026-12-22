@@ -128,7 +128,7 @@ php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
 test "$(cat "$fixture/public/.well-known/pki-validation/external/token")" = pki-body
-printf '%s' '{"stun-key":"https://127.0.0.1:8094","thread":"http://127.0.0.1:8090","pki-validation":"http://127.0.0.1:8090","mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","ni":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"stun-key":"https://127.0.0.1:8094","thread":"http://127.0.0.1:8090","pki-validation":"http://127.0.0.1:8090","ohttp-gateway":"http://127.0.0.1:8090","mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","ni":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
 mkdir -p "$fixture/backend/.well-known/hoba"
@@ -147,6 +147,7 @@ printf unexpected > "$fixture/backend/.well-known/pki-validation/nested/item"
 printf unexpected > "$fixture/backend/.well-known/pki-validation/.hidden"
 mkdir -p "$fixture/backend/.well-known/ni/sha-256-32"
 printf "Hello World!" > "$fixture/backend/.well-known/ni/sha-256-32/f4OxZQ"
+printf gateway > "$fixture/backend/.well-known/ohttp-gateway"
 printf thread > "$fixture/backend/.well-known/thread"
 printf unexpected > "$fixture/backend/.well-known/ni/sha-256-32/f4OxZR"
 printf rdf-route > "$fixture/backend/.well-known/genid/a-1"
@@ -288,6 +289,10 @@ check_server() {
     request 404 /.well-known/idp-proxy/default
     request 400 /.well-known/idp-proxy/%762
     request 403 "/.well-known/stun-key?service=stun&name=turn1" -H "X-SSL-Client-Verify: SUCCESS"
+    request 200 /.well-known/ohttp-gateway
+    test "$(cat "$fixture/body")" = gateway
+    request 404 /.well-known/ohttp-gateway/extra
+    request 400 /.well-known/%6fhttp-gateway
     request 200 /.well-known/thread
     test "$(cat "$fixture/body")" = thread
     request 404 /.well-known/thread/extra
