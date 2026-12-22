@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check the guide index, shared guide text and README rows against installed Core during QA.
 - Configure, validate and inspect CalDAV, CardDAV and change-password redirects
   with Core's new route configuration API. Generate Apache and Nginx rules.
 - Show implementation levels, modes and paths alongside registry metadata.

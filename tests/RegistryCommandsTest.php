@@ -77,7 +77,6 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame($resource->implementationLevel, $row['implementationLevel']);
             self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
             self::assertNotEmpty($row['specificationReference']);
-            self::assertFileExists(\dirname(__DIR__) . '/docs/standards/' . str_replace('/', '-', $id) . '.md');
 
             if ($resource->publicationModes() === [] || $id === 'webfinger') {
                 self::assertStringNotContainsString('"' . $id . '"', $template);
