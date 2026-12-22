@@ -8,6 +8,7 @@ use Alianet\WellKnown\Capability\ResourceCapability;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Http\Ashrae;
+use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -185,6 +186,10 @@ final class RegistryCommands
     {
         if ($id === 'ashrae' && class_exists(Ashrae::class)) {
             return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
+        }
+        if ($id === 'brski' && class_exists(Brski::class)) {
+            return 'Delegate BRSKI operations via server-config --services. The application provider validates artifacts and decides vouchers. '
+                . 'Only requestvoucher supports redirect.';
         }
         if ($id === 'appspecific') {
             return 'Map each lowercase reverse DNS name to an application provider via server-config --services.';

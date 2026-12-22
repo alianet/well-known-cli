@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe BRSKI and proxy only registered operations to a validated upstream.
+
 - Describe external BACnet/WS discovery and validate and proxy its exact path.
 
 - Describe appspecific and validate and proxy individual reverse DNS file names.

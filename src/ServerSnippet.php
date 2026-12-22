@@ -11,6 +11,7 @@ use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AcmeChallenge;
 use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Ashrae;
+use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -86,6 +87,10 @@ final class ServerSnippet
             if (!class_exists(ServicePath::class)) {
                 throw new InvalidArgumentException('Expected a supported service suffix.');
             }
+            if ($suffix === 'brski') {
+                array_push($proxies, ...$this->brskiProxies($origin, $target));
+                continue;
+            }
             if ($suffix === 'ashrae') {
                 $proxies[] = [$this->ashraePath($origin), self::upstream($target, $origin)];
                 continue;
@@ -98,6 +103,23 @@ final class ServerSnippet
         }
 
         return $proxies;
+    }
+
+    /** @return list<array{ServicePath, Origin}> */
+    private function brskiProxies(string $origin, mixed $target): array
+    {
+        if (!class_exists(Brski::class)) {
+            throw new InvalidArgumentException('BRSKI delegation requires compatible Core.');
+        }
+        $upstream = self::upstream($target, $origin);
+        foreach ([Origin::fromString($origin), $upstream] as $host) {
+            $issue = Brski::originIssue($host, $this->profile);
+            if ($issue?->severity === Severity::Error) {
+                throw new InvalidArgumentException($issue->message);
+            }
+        }
+
+        return array_map(static fn(ServicePath $path): array => [$path, $upstream], Brski::paths());
     }
 
     private function ashraePath(string $origin): ServicePath

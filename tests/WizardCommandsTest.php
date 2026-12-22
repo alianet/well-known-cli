@@ -186,6 +186,7 @@ final class WizardCommandsTest extends TestCase
             self::assertStringContainsString('"result":"' . $result . '"', $tester->getDisplay());
             self::assertStringNotContainsString('acme-challenge', $tester->getDisplay());
             self::assertStringNotContainsString('ashrae', $tester->getDisplay());
+            self::assertStringNotContainsString('brski', $tester->getDisplay());
             self::assertStringNotContainsString('appspecific', $tester->getDisplay());
             self::assertStringNotContainsString('/dav', $tester->getDisplay());
         }
