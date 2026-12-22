@@ -101,7 +101,9 @@ For [genid](standards/genid.md), only a single canonical identifier segment is p
 
 Use a trusted destination. Paths, userinfo, variables, query strings, fragments
 and the public origin itself are rejected. Verify DNS and avoid indirect loops.
-The upstream receives the well-known path and query. Only canonical ASCII
+[MASQUE](standards/masque.md) delegates HTTP/1.1 upgrades on two raw paths
+with specific percent escapes, a trailing slash and no query.
+For ordinary prefix proxies the upstream receives the well-known path and query. Only canonical ASCII
 unreserved path segments are accepted, without empty segments, percent escapes
 or dot traversal. The upstream must validate methods, parameters, body size,
 authorization and responses. Do not trust client forwarding headers.

@@ -23,6 +23,7 @@ use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\Hoba;
 use Alianet\WellKnown\Http\IdpProxy;
 use Alianet\WellKnown\Http\LookingGlass;
+use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -31,7 +32,7 @@ use InvalidArgumentException;
 
 final class ServerSnippet
 {
-    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class];
+    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class, 'masque' => Masque::class];
     private const string UNSAFE_SEGMENT
         = '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$)';
 
@@ -209,7 +210,7 @@ final class ServerSnippet
     }
 
     /**
-     * @param class-string<Brski|Hoba|LookingGlass> $service
+     * @param class-string<Brski|Hoba|LookingGlass|Masque> $service
      * @return list<array{ServicePath, Origin}>
      */
     private function operationProxies(string $origin, mixed $target, string $service): array
@@ -223,7 +224,7 @@ final class ServerSnippet
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $service::paths());
     }
 
-    /** @param class-string<Est|Brski|Hoba|LookingGlass|IdpProxy> $service */
+    /** @param class-string<Est|Brski|Hoba|LookingGlass|Masque|IdpProxy> $service */
     private function checkTransport(string $origin, Origin $upstream, string $service): void
     {
         foreach ([Origin::fromString($origin), $upstream] as $host) {
@@ -373,8 +374,56 @@ final class ServerSnippet
         return [$canonical, $pattern, $match];
     }
 
+    private static function masque(string $server, ServicePath $path, Origin $upstream, string $origin): string
+    {
+        $address = $upstream->canonical();
+        $authority = explode('://', Origin::fromString($origin)->canonical())[1];
+        [$prefix, $raw, $token] = Masque::delegation($path);
+        if ($server === 'nginx') {
+            $tls = $upstream->scheme === 'https' ? "\n    proxy_ssl_server_name on;\n    proxy_ssl_verify on;" : '';
+
+            return <<<NGINX
+                location ^~ $prefix {
+                    if (\$request_uri !~ "^$raw$") { return 400; }
+                    if (\$request_method != GET) { return 400; }
+                    if (\$http_upgrade != "$token") { return 400; }
+                    if (\$http_connection !~* "^upgrade$") { return 400; }
+                    proxy_http_version 1.1;
+                    proxy_set_header Upgrade "$token";
+                    proxy_set_header Connection "upgrade";
+                    proxy_set_header Host "$authority";
+                    proxy_set_header Forwarded "";
+                    proxy_set_header X-Forwarded-Host "";$tls
+                    proxy_pass $address;
+                }
+                NGINX;
+        }
+
+        $tls = $upstream->scheme === 'https' ? "SSLProxyEngine On\nSSLProxyVerify require\nSSLProxyCheckPeerName On\n" : '';
+        $pattern = str_replace('.', '\\.', $prefix);
+
+        return <<<APACHE
+            RewriteEngine On
+            RewriteCond %{THE_REQUEST} "!^GET +$raw HTTP/1\.1$" [OR]
+            RewriteCond %{HTTP:Upgrade} "!^$token$" [OR]
+            RewriteCond %{HTTP:Connection} "!^upgrade$" [NC]
+            RewriteRule "^$pattern" - [R=400,L]
+            {$tls}ProxyPass "$prefix" "$address$prefix" nocanon upgrade=$token
+            <Location "$prefix">
+                ProxyPreserveHost On
+                ProxyAddHeaders Off
+                RequestHeader set Host "$authority"
+                RequestHeader unset Forwarded
+                RequestHeader unset X-Forwarded-Host
+            </Location>
+            APACHE;
+    }
+
     private static function proxy(string $server, ServicePath $path, Origin $upstream, string $origin): string
     {
+        if ($path->suffix === 'masque') {
+            return self::masque($server, $path, $upstream, $origin);
+        }
         if ($path->suffix === 'coap') {
             return self::webSocket($server, $path, $upstream, $origin);
         }

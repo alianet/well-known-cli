@@ -111,7 +111,7 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
 mkdir -p "$fixture/backend/.well-known/hoba"
@@ -176,6 +176,7 @@ ErrorLog /dev/stderr
 </VirtualHost>
 <VirtualHost *:8080>
     TraceEnable off
+    AllowEncodedSlashes NoDecode
     SSLEngine on
     SSLCertificateFile /test/cert.pem
     SSLCertificateKeyFile /test/key.pem
@@ -311,6 +312,48 @@ PHP
     if [ "$public_port" != 443 ]; then authority="$authority:$public_port"; fi
     docker run --rm --pull=never "${args[@]}" --network "container:$port_container" \
         -e PUBLIC_HOST="$authority" --entrypoint php "$php_image" /test/upgrade.php
+
+    request 400 /.well-known/masque/udp/example.org/443/
+    request 400 /.well-known/masque/ip/*/*/ -H "Upgrade: connect-ip" -H "Connection: Upgrade"
+    request 400 /.well-known/masque/udp/example.org/0/ -H "Upgrade: connect-udp" -H "Connection: Upgrade"
+    cat > "$fixture/masque.php" <<'PHP'
+<?php
+declare(strict_types=1);
+
+$listener = stream_socket_server('tcp://127.0.0.1:8092');
+$context = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
+foreach ([['udp', '2001%3Adb8%3A%3A1/443'], ['ip', '%2A/%2A'], ['ip', '192.0.2.0%2F24/17']] as [$protocol, $scope]) {
+    $socket = stream_socket_client('tls://127.0.0.1:8080', $errno, $error, 5, STREAM_CLIENT_CONNECT, $context);
+    stream_set_timeout($socket, 5);
+    $line = "GET /.well-known/masque/$protocol/$scope/ HTTP/1.1";
+    $upgrade = "Upgrade: connect-$protocol\r\nConnection: Upgrade\r\nCapsule-Protocol: ?1\r\n\r\n";
+    fwrite($socket, "$line\r\nHost: example.com\r\n$upgrade");
+    $client = stream_socket_accept($listener, 5);
+    if (!$client) {
+        throw new RuntimeException('No delegation for ' . $protocol . ' ' . fgets($socket));
+    }
+    stream_set_timeout($client, 5);
+    $request = trim(fgets($client));
+    $headers = [];
+    while (($field = fgets($client)) !== false && trim($field) !== '') {
+        [$name, $value] = explode(':', $field, 2);
+        $headers[strtolower($name)] = trim($value);
+    }
+    if ($request !== $line || $headers['host'] !== getenv('PUBLIC_HOST')
+        || $headers['upgrade'] !== "connect-$protocol" || $headers['capsule-protocol'] !== '?1'
+        || strtolower($headers['connection']) !== 'upgrade') {
+        throw new RuntimeException('Invalid delegated request ' . $request . json_encode($headers));
+    }
+    fwrite($client, "HTTP/1.1 101 Switching Protocols\r\n$upgrade");
+    if (!str_starts_with(fgets($socket), 'HTTP/1.1 101 ')) {
+        throw new RuntimeException('Expected an upgrade');
+    }
+    fclose($client);
+    fclose($socket);
+}
+PHP
+    docker run --rm --pull=never "${args[@]}" --network "container:$port_container" \
+        -e PUBLIC_HOST="$authority" --entrypoint php "$php_image" /test/masque.php
 
     # The static backend tests path delegation only. CMP method checks belong to the application.
     request 200 /.well-known/cyclic-trigger/go

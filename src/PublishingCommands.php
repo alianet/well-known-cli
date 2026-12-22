@@ -16,6 +16,7 @@ use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
+use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
@@ -254,6 +255,9 @@ final class PublishingCommands
     private function render(Configuration $configuration, InputInterface $input, OutputInterface $output): int
     {
         $id = $input->getArgument('id');
+        if ($id === 'masque' && class_exists(Masque::class)) {
+            throw new InvalidArgumentException(Masque::NOTICE);
+        }
         if ($id === 'dots' && class_exists(Dots::class)) {
             throw new InvalidArgumentException(Dots::NOTICE);
         }
