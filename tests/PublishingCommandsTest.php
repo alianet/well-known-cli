@@ -40,6 +40,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/hoba',
             '/public/.well-known/tor-relay/rsa-fingerprint.txt',
             '/public/.well-known/tor-relay/ed25519-master-pubkey.txt',
+            '/public/.well-known/open-resource-discovery',
             '/public/.well-known/traffic-advice',
             '/public/.well-known/terraform.json',
             '/public/.well-known/ic-domains',
@@ -122,6 +123,18 @@ final class PublishingCommandsTest extends TestCase
         $value = 'yp0fwtp4aa/VMyZJGz8vN7Km3zYet1YBZwqZEk1CwHI';
         self::assertStringContainsString('/.well-known/tor-relay/ed25519-master-pubkey.txt', $this->runCli('describe', 'tor-relay/ed25519-master-pubkey.txt', '--capability')[0]);
         $this->checkPublication('tor-relay/ed25519-master-pubkey.txt', ['publicKeys' => [$value]], $value . "\n", 'no-store', 'provisional', 'security');
+    }
+
+    public function testOpenResourceDiscovery(): void
+    {
+        $this->checkPublication(
+            'open-resource-discovery',
+            ['openResourceDiscoveryV1' => ['documents' => [['url' => '/ord/apis.json', 'accessStrategies' => [['type' => 'open']]]]]],
+            '{"openResourceDiscoveryV1":{"documents":[{"url":"/ord/apis.json","accessStrategies":[{"type":"open"}]}]}}' . "\n",
+            'no-store',
+            'provisional',
+            mediaType: 'application/json; charset=utf-8',
+        );
     }
 
     public function testTrafficAdvice(): void

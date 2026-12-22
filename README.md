@@ -129,6 +129,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/looking-glass/v1/{command}` | Application-provided network diagnostics in JSend JSON. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/looking-glass.md) |
 | `/.well-known/masque` | External UDP and IP proxy over HTTP Datagrams. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/masque.md) |
 | `/.well-known/mercure` | External hub for Server-Sent Events and publications. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/mercure.md) |
+| `/.well-known/open-resource-discovery` | ORD document locations and access strategies. | L2 | C0 | Static | Fields | [Guide](docs/standards/open-resource-discovery.md) |
 | `/.well-known/rd` | CoRE Resource Directory simple registration over CoAP. | L0 | C0 | Describe only | — | [Guide](docs/standards/rd.md) |
 | `/.well-known/terraform.json` | Terraform remote service discovery and login metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/terraform.json.md) |
 | `/.well-known/thread` | External Thread service. The format is not validated. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/thread.md) |
@@ -235,7 +236,7 @@ profiles to opt in to a distinct set of disabled entries.
 | --- | --- |
 | `identity` | `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
 | `matrix` | `matrix/client`, `matrix/server` |
-| `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm`, `ic-domains`, `terraform.json`, `traffic-advice` |
+| `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm`, `ic-domains`, `terraform.json`, `traffic-advice`, `open-resource-discovery` |
 | `redirects` | `caldav`, `carddav`, `change-password` |
 
 ## Configuration adapter

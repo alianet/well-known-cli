@@ -49,6 +49,16 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tor-relay/ed25519-master-pubkey.txt', $value . "\n", 'text/plain; charset=utf-8', ['publicKeys' => [$value]]);
     }
 
+    public function testInspectOpenResourceDiscovery(): void
+    {
+        $this->checkFileBytes(
+            'open-resource-discovery',
+            '{"openResourceDiscoveryV1":{"documents":[{"url":"/ord/apis.json","accessStrategies":[{"type":"open"}]}]}}' . "\n",
+            'application/json; charset=utf-8',
+            ['openResourceDiscoveryV1' => ['documents' => [['url' => '/ord/apis.json', 'accessStrategies' => [['type' => 'open']]]]]],
+        );
+    }
+
     public function testInspectTrafficAdvice(): void
     {
         $this->checkFileBytes(

@@ -28,7 +28,7 @@ enum Profile: string
     private const array ENDPOINT_IDS = [
         self::Identity->value => ['did.json', 'jwks.json', 'microsoft-identity-association.json', 'nostr.json', 'webauthn'],
         self::Matrix->value => ['matrix/client', 'matrix/server'],
-        self::Publishing->value => ['tdmrep.json', 'trust.txt', 'probing.txt', 'repute-template', 'csvm', 'ic-domains', 'terraform.json', 'traffic-advice'],
+        self::Publishing->value => ['tdmrep.json', 'trust.txt', 'probing.txt', 'repute-template', 'csvm', 'ic-domains', 'terraform.json', 'traffic-advice', 'open-resource-discovery'],
         self::Website->value => ['security.txt', 'gpc.json', 'dnt-policy.txt'],
         self::Security->value => ['security.txt', 'http-opportunistic', 'mud', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'tpcd/grace-period.json', 'tor-relay/rsa-fingerprint.txt', 'tor-relay/ed25519-master-pubkey.txt'],
         self::Mobile->value => ['apple-app-site-association', 'assetlinks.json'],
