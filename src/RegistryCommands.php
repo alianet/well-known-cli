@@ -14,6 +14,7 @@ use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Masque;
+use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -189,6 +190,9 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
+        if ($id === 'mercure' && class_exists(Mercure::class)) {
+            return Mercure::NOTICE . ' Delegate the exact hub path via server-config --services.';
+        }
         if ($id === 'masque' && class_exists(Masque::class)) {
             return Masque::NOTICE . ' Delegate HTTP/1.1 via server-config --services.';
         }

@@ -111,6 +111,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/cyclic-trigger/go` | Parameterless activation of an application workload. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/cyclic-trigger.md) |
 | `/.well-known/looking-glass/v1/{command}` | Application-provided network diagnostics in JSend JSON. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/looking-glass.md) |
 | `/.well-known/masque` | External UDP and IP proxy over HTTP Datagrams. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/masque.md) |
+| `/.well-known/mercure` | External hub for Server-Sent Events and publications. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/mercure.md) |
 
 ### Open source and funding
 

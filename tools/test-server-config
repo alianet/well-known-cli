@@ -111,7 +111,7 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
 mkdir -p "$fixture/backend/.well-known/hoba"
@@ -162,6 +162,9 @@ LoadModule socache_shmcb_module $apache_modules/mod_socache_shmcb.so
 LoadModule ssl_module $apache_modules/mod_ssl.so
 LoadModule authz_core_module $apache_modules/mod_authz_core.so
 LoadModule headers_module $apache_modules/mod_headers.so
+<IfModule !log_config_module>
+    LoadModule log_config_module $apache_modules/mod_log_config.so
+</IfModule>
 LoadModule proxy_module $apache_modules/mod_proxy.so
 LoadModule proxy_http_module $apache_modules/mod_proxy_http.so
 LoadModule rewrite_module $apache_modules/mod_rewrite.so
@@ -312,6 +315,68 @@ PHP
     if [ "$public_port" != 443 ]; then authority="$authority:$public_port"; fi
     docker run --rm --pull=never "${args[@]}" --network "container:$port_container" \
         -e PUBLIC_HOST="$authority" --entrypoint php "$php_image" /test/upgrade.php
+
+    request 404 /.well-known/mercure/subscriptions
+    request 400 /.well-known/%6dercure
+    cat > "$fixture/mercure.php" <<'PHP'
+<?php
+declare(strict_types=1);
+
+$listener = stream_socket_server('tcp://127.0.0.1:8093');
+$context = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
+foreach (['GET', 'POST', 'OPTIONS'] as $method) {
+    $socket = stream_socket_client('tls://127.0.0.1:8080', $errno, $error, 5, STREAM_CLIENT_CONNECT, $context);
+    stream_set_timeout($socket, 5);
+    $line = "$method /.well-known/mercure";
+    $body = '';
+    $headers = '';
+    if ($method === 'GET') {
+        $line .= '?match=a&match=b%2Bc&authorization=redaction-probe';
+        $headers = "Last-Event-ID: prior\r\n";
+    } elseif ($method === 'POST') {
+        $body = 'topic=a&data=1';
+        $headers = "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: " . strlen($body) . "\r\n";
+    }
+    fwrite($socket, "$line HTTP/1.1\r\nHost: example.com\r\n$headers\r\n$body");
+    $client = stream_socket_accept($listener, 5);
+    stream_set_timeout($client, 5);
+    if (!str_starts_with(fgets($client), "$line HTTP/")) {
+        throw new RuntimeException('Unexpected Mercure request target');
+    }
+    $fields = [];
+    while (($field = fgets($client)) !== false && trim($field) !== '') {
+        [$name, $value] = explode(':', $field, 2);
+        $fields[strtolower($name)] = trim($value);
+    }
+    if (($method === 'GET' && ($fields['last-event-id'] ?? '') !== 'prior')
+        || ($method === 'POST' && fread($client, strlen($body)) !== $body)) {
+        throw new RuntimeException('Lost replay header or publication');
+    }
+    $event = "data: ok\n\n";
+    $size = $method === 'GET' ? 2 * strlen($event) : 0;
+    fwrite($client, "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: https://example.com\r\n"
+        . "Content-Type: text/event-stream\r\nContent-Length: $size\r\n\r\n" . ($size ? $event : ''));
+    $cors = 0;
+    while (($field = fgets($socket)) !== false && trim($field) !== '') {
+        if (stripos($field, 'Access-Control-Allow-Origin:') === 0) {
+            ++$cors;
+        }
+    }
+    if ($cors !== 1 || ($size && stream_get_contents($socket, strlen($event)) !== $event)) {
+        throw new RuntimeException('Expected one CORS header and immediate delivery');
+    }
+    if ($size) {
+        fwrite($client, $event);
+    }
+    fclose($client);
+    fclose($socket);
+}
+PHP
+    docker run --rm "${args[@]}" --network "container:$port_container" --entrypoint php "$php_image" /test/mercure.php
+    if docker logs "$port_container" 2>&1 | grep -F redaction-probe >/dev/null; then
+        echo 'Mercure query leaked to server logs' >&2
+        exit 1
+    fi
 
     request 400 /.well-known/masque/udp/example.org/443/
     request 400 /.well-known/masque/ip/*/*/ -H "Upgrade: connect-ip" -H "Connection: Upgrade"

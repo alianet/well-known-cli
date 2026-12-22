@@ -218,6 +218,50 @@ final class RegistryCommandsTest extends TestCase
         }
     }
 
+    public function testMercureDelegation(): void
+    {
+        $config = sys_get_temp_dir() . '/mercure-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, '{"mercure":"https://backend:8080"}');
+            $args = ['--config=' . $config, '--services=' . $services];
+            $host = '--origin=https://example.org';
+            foreach ([[], ['--capability']] as $options) {
+                self::assertStringContainsString('text/event-stream', $this->runCli('describe', 'mercure', ...$options)[0]);
+            }
+            [, $message, $exit] = $this->runCli('validate', $host, ...$args);
+            self::assertSame(0, $exit);
+            self::assertStringContainsString('accepted', $message);
+            foreach (['strict' => 2, 'development' => 0, 'testing' => 0] as $profile => $expected) {
+                self::assertSame($expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
+            }
+            foreach (['apache', 'nginx'] as $server) {
+                [$out, $error, $exit] = $this->runCli('server-config', $server, $host, ...$args);
+                self::assertSame(0, $exit, $error);
+                self::assertStringNotContainsString('Access-Control-', $out);
+                self::assertStringNotContainsString('mercure(?:/', $out);
+                $directives = $server === 'nginx'
+                    ? ['location = /.well-known/mercure {', 'proxy_buffering off;', 'proxy_cache off;', 'access_log off;']
+                    : ['ProxyPassMatch "^(/\.well-known/mercure)$"', 'flushpackets=on', 'CustomLog /dev/stdout "%h %t %m %U %>s %B"'];
+                foreach ($directives as $directive) {
+                    self::assertStringContainsString($directive, $out);
+                }
+                self::assertStringContainsString('https://backend:8080', $out);
+            }
+            self::assertSame(2, $this->runCli('render', 'mercure', '--config=' . $config)[2]);
+            foreach (['http://backend', 'https://EXAMPLE.org:443', 'https://backend/path', 'https://backend?authorization=PRIVATE', 'https://PRIVATE@backend', str_repeat('x', 8192), [], "http://backend\n", '-----BEGIN PRIVATE KEY-----'] as $invalid) {
+                file_put_contents($services, json_encode(['mercure' => $invalid], \JSON_THROW_ON_ERROR));
+                [, $error, $exit] = $this->runCli('validate', $host, ...$args);
+                self::assertSame(2, $exit);
+                self::assertStringNotContainsString('PRIVATE', $error);
+            }
+        } finally {
+            unlink($config);
+            unlink($services);
+        }
+    }
+
     public function testMasqueDelegation(): void
     {
         $config = sys_get_temp_dir() . '/masque-' . bin2hex(random_bytes(6)) . '.json';

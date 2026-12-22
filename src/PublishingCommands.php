@@ -17,6 +17,7 @@ use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Masque;
+use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
@@ -255,20 +256,16 @@ final class PublishingCommands
     private function render(Configuration $configuration, InputInterface $input, OutputInterface $output): int
     {
         $id = $input->getArgument('id');
-        if ($id === 'masque' && class_exists(Masque::class)) {
-            throw new InvalidArgumentException(Masque::NOTICE);
-        }
-        if ($id === 'dots' && class_exists(Dots::class)) {
-            throw new InvalidArgumentException(Dots::NOTICE);
-        }
-        if ($id === 'edhoc' && class_exists(Edhoc::class)) {
-            throw new InvalidArgumentException(Edhoc::NOTICE);
-        }
-        if ($id === 'coap-eap' && class_exists(CoapEap::class)) {
-            throw new InvalidArgumentException(CoapEap::NOTICE);
-        }
-        if ($id === 'coap' && class_exists(Coap::class)) {
-            throw new InvalidArgumentException(Coap::NOTICE);
+        $external = \is_string($id) ? [
+            'mercure' => Mercure::class,
+            'masque' => Masque::class,
+            'dots' => Dots::class,
+            'edhoc' => Edhoc::class,
+            'coap-eap' => CoapEap::class,
+            'coap' => Coap::class,
+        ][$id] ?? null : null;
+        if ($external !== null && class_exists($external)) {
+            throw new InvalidArgumentException($external::NOTICE);
         }
         if (\is_string($id) && isset($configuration->routes[$id])) {
             throw new InvalidArgumentException('Redirects have no document body. Use server-config.');

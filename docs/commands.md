@@ -101,6 +101,8 @@ For [genid](standards/genid.md), only a single canonical identifier segment is p
 
 Use a trusted destination. Paths, userinfo, variables, query strings, fragments
 and the public origin itself are rejected. Verify DNS and avoid indirect loops.
+[Mercure](standards/mercure.md) proxies the exact hub path with streaming enabled. Review virtual host logging before use.
+
 [MASQUE](standards/masque.md) delegates HTTP/1.1 upgrades on two raw paths
 with specific percent escapes, a trailing slash and no query.
 For ordinary prefix proxies the upstream receives the well-known path and query. Only canonical ASCII

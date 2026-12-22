@@ -24,6 +24,7 @@ use Alianet\WellKnown\Http\Hoba;
 use Alianet\WellKnown\Http\IdpProxy;
 use Alianet\WellKnown\Http\LookingGlass;
 use Alianet\WellKnown\Http\Masque;
+use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -32,7 +33,7 @@ use InvalidArgumentException;
 
 final class ServerSnippet
 {
-    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class, 'masque' => Masque::class];
+    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class, 'masque' => Masque::class, 'mercure' => Mercure::class];
     private const string UNSAFE_SEGMENT
         = '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$)';
 
@@ -210,7 +211,7 @@ final class ServerSnippet
     }
 
     /**
-     * @param class-string<Brski|Hoba|LookingGlass|Masque> $service
+     * @param class-string<Brski|Hoba|LookingGlass|Masque|Mercure> $service
      * @return list<array{ServicePath, Origin}>
      */
     private function operationProxies(string $origin, mixed $target, string $service): array
@@ -224,7 +225,7 @@ final class ServerSnippet
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $service::paths());
     }
 
-    /** @param class-string<Est|Brski|Hoba|LookingGlass|Masque|IdpProxy> $service */
+    /** @param class-string<Est|Brski|Hoba|LookingGlass|Masque|Mercure|IdpProxy> $service */
     private function checkTransport(string $origin, Origin $upstream, string $service): void
     {
         foreach ([Origin::fromString($origin), $upstream] as $host) {
@@ -250,7 +251,7 @@ final class ServerSnippet
 
     private static function exact(ServicePath $path): bool
     {
-        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap'], true);
+        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap', 'mercure'], true);
     }
 
     /** @return list<array{ServicePath, Origin}> */
@@ -419,8 +420,62 @@ final class ServerSnippet
             APACHE;
     }
 
+    private static function mercure(string $server, ServicePath $path, Origin $upstream): string
+    {
+        $address = $upstream->canonical();
+        $uri = $path->template;
+        $pattern = str_replace('.', '\\.', $uri);
+        if ($server === 'nginx') {
+            $tls = $upstream->scheme === 'https' ? "\n    proxy_ssl_server_name on;\n    proxy_ssl_verify on;" : '';
+
+            return <<<NGINX
+                location = $uri {
+                    access_log off;
+                    error_log /dev/null crit;
+                    if (\$request_uri !~ "^$pattern(?:[?]|\$)") { return 400; }
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
+                    proxy_set_header Host \$proxy_host;
+                    proxy_set_header Forwarded "";
+                    proxy_set_header X-Forwarded-Host "";
+                    proxy_set_header Accept-Encoding "";
+                    gzip off;
+                    proxy_buffering off;
+                    proxy_ignore_headers X-Accel-Buffering;
+                    proxy_cache off;
+                    proxy_read_timeout 1h;$tls
+                    proxy_pass $address;
+                }
+                NGINX;
+        }
+
+        $tls = $upstream->scheme === 'https' ? "SSLProxyEngine On\nSSLProxyVerify require\nSSLProxyCheckPeerName On\n" : '';
+
+        return <<<APACHE
+            # Replace any other vhost access logs with this query-free format.
+            CustomLog /dev/stdout "%h %t %m %U %>s %B"
+            RewriteEngine On
+            RewriteCond %{THE_REQUEST} "!^[^ ]+ +$pattern(?:[?]| )"
+            RewriteRule "^$pattern$" - [R=400,L]
+            {$tls}ProxyPassMatch "^($pattern)$" "$address\$1" timeout=3600 flushpackets=on
+            <LocationMatch "^$pattern$">
+                ProxyPreserveHost Off
+                ProxyAddHeaders Off
+                RequestHeader unset Forwarded
+                RequestHeader unset X-Forwarded-Host
+                RequestHeader unset Accept-Encoding
+                <IfModule mod_cache.c>
+                    CacheDisable on
+                </IfModule>
+            </LocationMatch>
+            APACHE;
+    }
+
     private static function proxy(string $server, ServicePath $path, Origin $upstream, string $origin): string
     {
+        if ($path->suffix === 'mercure') {
+            return self::mercure($server, $path, $upstream);
+        }
         if ($path->suffix === 'masque') {
             return self::masque($server, $path, $upstream, $origin);
         }

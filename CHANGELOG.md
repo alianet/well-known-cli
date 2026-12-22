@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate Mercure hub origins and proxy unbuffered event streams.
+
 - Validate MASQUE delegation and generate HTTP/1.1 Upgrade rules for Apache and Nginx.
 
 - Describe, validate and proxy Looking Glass v1 command paths.
