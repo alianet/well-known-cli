@@ -111,7 +111,10 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"coap":"http://127.0.0.1:8091","est":"http://127.0.0.1:8090","cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":"http://127.0.0.1:8090","cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
+printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
+printf unexpected > "$fixture/backend/.well-known/cyclic-trigger/other"
 for profile in devices unknown; do
     mkdir -p "$fixture/backend/.well-known/cmp/p/$profile"
     printf 'cmp-route' > "$fixture/backend/.well-known/cmp/p/$profile/keyupdate"
@@ -279,6 +282,10 @@ PHP
         -e PUBLIC_HOST="$authority" --entrypoint php "$php_image" /test/upgrade.php
 
     # The static backend tests path delegation only. CMP method checks belong to the application.
+    request 200 /.well-known/cyclic-trigger/go
+    test "$(cat "$fixture/body")" = trigger-route
+    request 404 /.well-known/cyclic-trigger/other
+    request 400 /.well-known/cyclic-trigger/%67o
     request 200 /.well-known/cmp/p/devices/keyupdate
     test "$(cat "$fixture/body")" = cmp-route
     request 404 /.well-known/cmp/p/unknown/keyupdate

@@ -15,6 +15,7 @@ use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
+use Alianet\WellKnown\Http\CyclicTrigger;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
@@ -106,13 +107,25 @@ final class ServerSnippet
                 continue;
             }
             if ($suffix !== 'appspecific') {
-                $proxies[] = [new ServicePath($suffix), self::upstream($target, $origin)];
+                $proxies[] = [self::servicePath($suffix), self::upstream($target, $origin)];
                 continue;
             }
             array_push($proxies, ...$this->applicationProxies($origin, $target));
         }
 
         return $proxies;
+    }
+
+    private static function servicePath(string $suffix): ServicePath
+    {
+        if ($suffix !== 'cyclic-trigger') {
+            return new ServicePath($suffix);
+        }
+        if (!class_exists(CyclicTrigger::class)) {
+            throw new InvalidArgumentException('Cyclic trigger delegation requires compatible Core.');
+        }
+
+        return CyclicTrigger::path();
     }
 
     private static function requireHttpService(string $suffix): void

@@ -103,6 +103,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/api-catalog` | JSON Linkset with a catalog Link on GET and HEAD in dynamic and generated Apache/Nginx hosting. | L2 | C0 | Static | Fields | [Guide](docs/standards/api-catalog.md) |
 | `/.well-known/ashrae` | BACnet/WS server discovery. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/ashrae.md) |
 | `/.well-known/coap` | CoAP over WebSockets. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/coap.md) |
+| `/.well-known/cyclic-trigger/go` | Parameterless activation of an application workload. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/cyclic-trigger.md) |
 
 ### Open source and funding
 

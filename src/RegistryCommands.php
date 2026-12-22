@@ -204,6 +204,9 @@ final class RegistryCommands
 
     private static function providerRequirement(string $id): ?string
     {
+        if ($id === 'cyclic-trigger') {
+            return 'Proxy POST {} (application/json) to an application provider via server-config --services. Check fault even on HTTP 200.';
+        }
         if ($id === 'cmp') {
             return 'Proxy CMP POST (application/pkixcmp) to an application provider via server-config --services. Profiles use /p/{name}.';
         }

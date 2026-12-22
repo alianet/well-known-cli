@@ -4,6 +4,8 @@
 
 - Describe DOTS and reject HTTP publication and proxy settings.
 
+- Describe and proxy cyclic trigger requests on the exact go path.
+
 - Describe CoAP-EAP and reject HTTP proxy and document settings.
 
 - Validate and delegate the CoAP WebSocket handshake on its exact path.
