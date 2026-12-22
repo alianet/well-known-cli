@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe CoAP-EAP and reject HTTP proxy and document settings.
+
 - Validate and delegate the CoAP WebSocket handshake on its exact path.
 
 - Validate and proxy CMP paths for configured certificate profiles.

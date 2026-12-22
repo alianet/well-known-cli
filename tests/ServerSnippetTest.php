@@ -106,17 +106,18 @@ final class ServerSnippetTest extends TestCase
         }
     }
 
-    public function testAllServiceNamespacesCanBeDelegated(): void
+    public function testHttpServiceNamespacesCanBeDelegated(): void
     {
         $plan = PublicationPlan::fromConfiguration(Configuration::fromArray([]), 'https://example.com');
         self::assertCount(23, ServicePath::SUFFIXES);
-        $services = array_fill_keys(ServicePath::SUFFIXES, 'https://backend.example');
+        $services = array_fill_keys(array_diff(ServicePath::SUFFIXES, ['coap-eap']), 'https://backend.example');
         $services['appspecific'] = ['com.example' => 'https://backend.example'];
         $snippet = new ServerSnippet(services: $services);
         foreach (['nginx', 'apache'] as $server) {
             $output = $snippet->render($server, $plan);
-            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap'])), $output);
-            self::assertSame(44, substr_count($output, 'https://backend.example'));
+            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap', 'coap-eap'])), $output);
+            self::assertStringNotContainsString('coap-eap', $output);
+            self::assertSame(43, substr_count($output, 'https://backend.example'));
         }
     }
 

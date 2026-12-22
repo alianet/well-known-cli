@@ -177,6 +177,41 @@ final class RegistryCommandsTest extends TestCase
         }
     }
 
+    public function testCoapEapIsDescriptionOnly(): void
+    {
+        self::assertStringNotContainsString('coap-eap', $this->runCli('init', '--full', '--format=json')[0]);
+        foreach ([[], ['--capability']] as $options) {
+            self::assertStringContainsString('CoAP POST', $this->runCli('describe', 'coap-eap', ...$options)[0]);
+        }
+        $config = sys_get_temp_dir() . '/coap-eap-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, '{"coap-eap":"https://backend.example"}');
+            $args = ['--origin=https://example.org', '--config=' . $config, '--services=' . $services];
+            foreach (['strict', 'development', 'testing'] as $profile) {
+                self::assertSame(2, $this->runCli('validate', '--validation-profile=' . $profile, ...$args)[2]);
+            }
+            foreach (['apache', 'nginx'] as $server) {
+                [$out, $error, $exit] = $this->runCli('server-config', $server, ...$args);
+                self::assertSame(2, $exit);
+                self::assertSame('', $out);
+                self::assertStringContainsString('external CoAP authenticator', $error);
+            }
+            self::assertSame(2, $this->runCli('render', 'coap-eap', '--config=' . $config)[2]);
+            foreach (['static', 'dynamic', 'redirect'] as $mode) {
+                $settings = ['enabled' => true, 'mode' => $mode];
+                file_put_contents($config, json_encode(['endpoints' => ['coap-eap' => $settings]], \JSON_THROW_ON_ERROR));
+                [, $error, $exit] = $this->runCli('validate', '--config=' . $config);
+                self::assertSame(2, $exit);
+                self::assertStringContainsString('external CoAP authenticator', $error);
+            }
+        } finally {
+            unlink($config);
+            unlink($services);
+        }
+    }
+
     public function testCoapHasNoDocumentMode(): void
     {
         self::assertStringNotContainsString('"coap"', $this->runCli('init', '--full', '--format=json')[0]);

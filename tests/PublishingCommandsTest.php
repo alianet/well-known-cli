@@ -27,6 +27,7 @@ final class PublishingCommandsTest extends TestCase
         $files = [
             '/public/.well-known/ashrae',
             '/public/.well-known/coap',
+            '/public/.well-known/coap-eap',
             '/public/.well-known/brski',
             '/public/.well-known/cmp',
             '/public/.well-known/acme-challenge/token',
@@ -222,6 +223,7 @@ final class PublishingCommandsTest extends TestCase
         self::assertTrue(mkdir($public . '/appspecific'));
         file_put_contents($public . '/ashrae', 'external');
         file_put_contents($public . '/coap', 'external');
+        file_put_contents($public . '/coap-eap', 'external');
         file_put_contents($public . '/brski', 'external');
         file_put_contents($public . '/cmp', 'external');
         file_put_contents($public . '/appspecific/com.example', 'owned');
@@ -253,6 +255,7 @@ final class PublishingCommandsTest extends TestCase
         self::assertFileExists($public . '/gpc.json');
         self::assertSame('external', file_get_contents($public . '/ashrae'));
         self::assertSame('external', file_get_contents($public . '/coap'));
+        self::assertSame('external', file_get_contents($public . '/coap-eap'));
         self::assertSame('external', file_get_contents($public . '/brski'));
         self::assertSame('external', file_get_contents($public . '/cmp'));
         self::assertSame('external', file_get_contents($public . '/acme-challenge/token'));

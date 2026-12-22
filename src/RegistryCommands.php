@@ -10,6 +10,7 @@ use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Coap;
+use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -185,12 +186,20 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
+        if ($id === 'coap-eap' && class_exists(CoapEap::class)) {
+            return CoapEap::NOTICE;
+        }
         if ($id === 'coap' && class_exists(Coap::class)) {
             return Coap::NOTICE . ' Delegate the HTTP GET handshake via server-config --services.';
         }
         if ($id === 'ashrae' && class_exists(Ashrae::class)) {
             return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
         }
+        return self::providerRequirement($id);
+    }
+
+    private static function providerRequirement(string $id): ?string
+    {
         if ($id === 'cmp') {
             return 'Proxy CMP POST (application/pkixcmp) to an application provider via server-config --services. Profiles use /p/{name}.';
         }
