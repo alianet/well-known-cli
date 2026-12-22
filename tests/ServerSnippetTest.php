@@ -7,6 +7,7 @@ namespace Alianet\WellKnownCli\Tests;
 use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Document\InvalidDocument;
 use Alianet\WellKnown\Document\ValidationProfile;
+use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Alianet\WellKnownCli\ServerCommand;
 use Alianet\WellKnownCli\ServerSnippet;
@@ -75,6 +76,66 @@ final class ServerSnippetTest extends TestCase
             'https://example.com',
             profile: ValidationProfile::Development,
         );
+    }
+
+    public function testServiceTargetsAreFixedAndScoped(): void
+    {
+        $config = sys_get_temp_dir() . '/server-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, '{"est":"http://backend:8080"}');
+            foreach (['nginx', 'apache'] as $server) {
+                $tester = new CommandTester(new ServerCommand());
+                self::assertSame(0, $tester->execute([
+                    'server' => $server,
+                    '--config' => $config,
+                    '--services' => $services,
+                    '--origin' => 'https://example.com',
+                ]));
+                $snippet = $tester->getDisplay();
+                self::assertStringContainsString('http://backend:8080', $snippet);
+                self::assertStringContainsString('/est(?:/', $snippet);
+                self::assertStringNotContainsString('$http_host', $snippet);
+                self::assertStringContainsString('acme-challenge|est|pki-validation', $snippet);
+                self::assertStringNotContainsString('mercure', $snippet);
+            }
+        } finally {
+            unlink($config);
+            unlink($services);
+        }
+    }
+
+    public function testAllServiceNamespacesCanBeDelegated(): void
+    {
+        $plan = PublicationPlan::fromConfiguration(Configuration::fromArray([]), 'https://example.com');
+        self::assertCount(23, ServicePath::SUFFIXES);
+        $snippet = new ServerSnippet(services: array_fill_keys(ServicePath::SUFFIXES, 'https://backend.example'));
+        foreach (['nginx', 'apache'] as $server) {
+            $output = $snippet->render($server, $plan);
+            self::assertStringContainsString(implode('|', ServicePath::SUFFIXES), $output);
+            self::assertSame(23, substr_count($output, 'https://backend.example'));
+        }
+    }
+
+    public function testRejectsUntrustedProxyDirectives(): void
+    {
+        $plan = PublicationPlan::fromConfiguration(Configuration::fromArray([]), 'https://example.com');
+        foreach ([
+            ['unknown' => 'http://backend'],
+            ['est' => 'http://$host'],
+            ['est' => 'http://backend/$1'],
+            ['est' => "http://backend\nreturn 200"],
+            ['est' => 'https://EXAMPLE.COM:443'],
+            ['est' => 'https://user:pass@example.com'],
+        ] as $services) {
+            try {
+                (new ServerSnippet(services: $services))->render('apache', $plan);
+                self::fail('Accepted unsafe proxy configuration.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertStringNotContainsString('pass@', $exception->getMessage());
+            }
+        }
     }
 
     public function testEmptyPlanEmitsOnlyComment(): void

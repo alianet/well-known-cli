@@ -85,3 +85,25 @@ the same fields. Matrix counts once across both paths. Vendor entries, local
 conventions and archived removals stay outside the IANA total. Missing support
 does not change the command exit code. With Core 0.1.0 the two new fields are
 null because that version lacks the coverage API.
+
+### Service forwarding
+
+With Core's service API, add `--services=services.json` to `server-config apache`
+or `server-config nginx`. Keep the normal `--config` and `--origin` options.
+For service-only hosting use `{}` as the document configuration. The separate
+operator file maps reserved suffixes to fixed upstream origins, for example
+`{"est":"http://backend:8080"}` on an isolated local network. Only configured
+namespaces are proxied. The CLI makes no upstream connection.
+
+Use a trusted destination. Paths, userinfo, variables, query strings, fragments
+and the public origin itself are rejected. Verify DNS and avoid indirect loops.
+The upstream receives the well-known path and query. Only canonical ASCII
+unreserved path segments are accepted, without empty segments, percent escapes
+or dot traversal. The upstream must validate methods, parameters, body size,
+authorization and responses. Do not trust client forwarding headers.
+
+Enable Apache mod_proxy, mod_proxy_http, mod_headers and mod_rewrite. For HTTPS
+upstreams configure mod_ssl and SSLProxyCACertificateFile or the Nginx
+proxy_ssl_trusted_certificate directive in the enclosing host. The snippet
+enables peer verification. Keep static handlers and competing proxy rules out
+of delegated namespaces. Test the final virtual host before deployment.

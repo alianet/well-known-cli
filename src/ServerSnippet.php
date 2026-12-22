@@ -8,31 +8,36 @@ use Alianet\WellKnown\Configuration\RedirectRoute;
 use Alianet\WellKnown\Document\RenderedDocument;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
+use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use InvalidArgumentException;
 
 final class ServerSnippet
 {
-    private const string PROTECTED_PATH = '^/\.well-known(?:/?$|/'
-        . '(?!(?:acme-challenge|pki-validation)(?:/|$))(?:[^/]+/)*'
-        . '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$))';
-
-    /** @param array<string, RedirectRoute> $redirects */
-    public function __construct(private readonly array $redirects = []) {}
+    /**
+     * @param array<string, RedirectRoute> $redirects
+     * @param array<string, mixed> $services
+     */
+    public function __construct(private readonly array $redirects = [], private readonly array $services = []) {}
 
     public function render(string $server, PublicationPlan $plan, bool $legacySecurityRedirect = false): string
     {
-        self::validateOptions($server, $plan, $legacySecurityRedirect);
-        if ($plan->files + $this->redirects === []) {
+        $this->validateOptions($server, $plan, $legacySecurityRedirect);
+        if ($plan->files + $this->redirects + $this->services === []) {
             return "# No static endpoints are enabled.\n";
         }
 
+        $guard = self::protectedPath(array_keys($this->services));
         $blocks = [
             '# Include in the virtual host for ' . $plan->origin . '.',
             $server === 'apache'
-                ? "<LocationMatch \"" . self::PROTECTED_PATH . "\">\n    Require all denied\n</LocationMatch>"
-                : "location ~ \"" . self::PROTECTED_PATH . "\" {\n    return 403;\n}",
+                ? "<LocationMatch \"" . $guard . "\">\n    Require all denied\n</LocationMatch>"
+                : "location ~ \"" . $guard . "\" {\n    return 403;\n}",
         ];
+
+        foreach ($this->services as $suffix => $target) {
+            $blocks[] = self::proxy($server, new ServicePath($suffix), $target, $plan->origin);
+        }
 
         foreach ($plan->files as $path => $file) {
             $blocks[] = $this->file($server, '/' . $path, $file, $plan->responsePolicies[$path] ?? null);
@@ -49,8 +54,71 @@ final class ServerSnippet
         return implode("\n\n", $blocks) . "\n";
     }
 
-    private static function validateOptions(string $server, PublicationPlan $plan, bool $legacySecurityRedirect): void
+    /** @return list<string> */
+    private static function reservedSuffixes(): array
     {
+        // Older Core releases only support the original external challenge paths.
+        return class_exists(ServicePath::class) ? ServicePath::SUFFIXES : ['acme-challenge', 'pki-validation'];
+    }
+
+    /** @param list<string> $proxied */
+    private static function protectedPath(array $proxied = []): string
+    {
+        // Preserve external challenge handlers. Only exempt additional paths owned by a proxy.
+        $delegated = array_intersect(self::reservedSuffixes(), ['acme-challenge', 'pki-validation', ...$proxied]);
+
+        return '^/\.well-known(?:/?$|/'
+            . '(?!(?:' . implode('|', $delegated) . ')(?:/|$))(?:[^/]+/)*'
+            . '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$))';
+    }
+
+    private static function proxy(string $server, ServicePath $path, mixed $target, string $origin): string
+    {
+        $upstream = \is_string($target) ? Origin::tryFromString($target) : null;
+        if ($upstream === null || $upstream->key() === Origin::fromString($origin)->key()) {
+            throw new InvalidArgumentException('Expected a separate, fixed service origin.');
+        }
+        $address = $upstream->canonical();
+        $prefix = '/\.well-known/' . $path->suffix;
+        $pattern = '^' . $prefix . '(?:/|$)';
+        $canonical = $prefix . '(?:/(?!\.(?:/|[? ]|$))(?![^/? ]*\.\.)[A-Za-z0-9._~-]+)*';
+        if ($server === 'nginx') {
+            $tls = $upstream->scheme === 'https' ? "\n    proxy_ssl_server_name on;\n    proxy_ssl_verify on;" : '';
+
+            return <<<NGINX
+                location ~ "$pattern" {
+                    if (\$request_uri !~ "^$canonical(?:[?]|\$)") { return 400; }
+                    proxy_set_header Host \$proxy_host;
+                    proxy_set_header Forwarded "";
+                    proxy_set_header X-Forwarded-Host "";$tls
+                    proxy_pass $address;
+                }
+                NGINX;
+        }
+
+        $tls = $upstream->scheme === 'https' ? "SSLProxyEngine On\nSSLProxyVerify require\nSSLProxyCheckPeerName On\n" : '';
+        $match = '^(/\.well-known/' . $path->suffix . '(?:/[A-Za-z0-9._~-]+)*)$';
+
+        return <<<APACHE
+            RewriteEngine On
+            RewriteCond %{THE_REQUEST} "!^[^ ]+ +$canonical(?:[?]| )"
+            RewriteRule "$pattern" - [R=400,L]
+            {$tls}ProxyPassMatch "$match" "$address\$1"
+            <LocationMatch "$pattern">
+                ProxyPreserveHost Off
+                ProxyAddHeaders Off
+                RequestHeader unset Forwarded
+                RequestHeader unset X-Forwarded-Host
+            </LocationMatch>
+            APACHE;
+    }
+
+    private function validateOptions(string $server, PublicationPlan $plan, bool $legacySecurityRedirect): void
+    {
+        if ($this->services !== [] && !class_exists(ServicePath::class)) {
+            throw new InvalidArgumentException('Server configuration requires Core with service path protection.');
+        }
+
         if (!\in_array($server, ['apache', 'nginx'], true)) {
             throw new InvalidArgumentException('Choose apache or nginx.');
         }
@@ -138,8 +206,8 @@ final class ServerSnippet
     {
         if (
             preg_match('~\A/\.well-known/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\z~', $uri) !== 1
-            || preg_match('~' . self::PROTECTED_PATH . '~D', $uri) === 1
-            || preg_match('~\A/\.well-known/(?:acme-challenge|pki-validation)(?:/|\z)~', $uri) === 1
+            || preg_match('~' . self::protectedPath() . '~D', $uri) === 1
+            || preg_match('~\A/\.well-known/(?:' . implode('|', self::reservedSuffixes()) . ')(?:/|\z)~', $uri) === 1
             || preg_match(
                 '~\A[a-z0-9.+-]+/[a-z0-9.+-]+(?:; (?:charset=[a-z0-9-]+|profile="https://[a-zA-Z0-9./_-]+"))?\z~',
                 $mediaType,

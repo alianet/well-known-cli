@@ -111,8 +111,11 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
+printf '%s' '{"est":"http://127.0.0.1:8090"}' > "$fixture/services.json"
+mkdir -p "$fixture/backend/.well-known/est"
+printf 'service-body' > "$fixture/backend/.well-known/est/item"
 for server in apache nginx; do
-    cli server-config "$server" --legacy-security-redirect > "$fixture/$server-snippet.conf"
+    cli server-config "$server" --services=/test/services.json --legacy-security-redirect > "$fixture/$server-snippet.conf"
 done
 
 apache_root=/usr/local/apache2
@@ -130,6 +133,7 @@ cat > "$fixture/apache.conf" <<APACHE
 ServerRoot "$apache_root"
 PidFile /tmp/wk-fixture-httpd.pid
 Listen 8080 https
+Listen 127.0.0.1:8090
 ServerName example.com
 LoadModule mpm_event_module $apache_modules/mod_mpm_event.so
 $unixd
@@ -137,10 +141,18 @@ LoadModule socache_shmcb_module $apache_modules/mod_socache_shmcb.so
 LoadModule ssl_module $apache_modules/mod_ssl.so
 LoadModule authz_core_module $apache_modules/mod_authz_core.so
 LoadModule headers_module $apache_modules/mod_headers.so
+LoadModule proxy_module $apache_modules/mod_proxy.so
+LoadModule proxy_http_module $apache_modules/mod_proxy_http.so
 LoadModule rewrite_module $apache_modules/mod_rewrite.so
 User www-data
 Group www-data
 ErrorLog /dev/stderr
+<VirtualHost 127.0.0.1:8090>
+    DocumentRoot "/test/backend"
+    <Directory "/test/backend">
+        Require all granted
+    </Directory>
+</VirtualHost>
 <VirtualHost *:8080>
     TraceEnable off
     SSLEngine on
@@ -161,6 +173,10 @@ APACHE
 cat > "$fixture/nginx.conf" <<'NGINX'
 events {}
 http {
+    server {
+        listen 127.0.0.1:8090;
+        root /test/backend;
+    }
     server {
         listen 8080 ssl;
         ssl_certificate /test/cert.pem;
@@ -205,6 +221,10 @@ check_server() {
         return 1
     fi
 
+    request_host=unrelated.example request 200 '/.well-known/est/item?host=unrelated.example'
+    test "$(cat "$fixture/body")" = service-body
+    request 400 /.well-known/est/%2569tem
+    request 404 /.well-known/est-other/item
     request 200 /.well-known/security.txt
     cmp "$fixture/body" "$fixture/public/.well-known/security.txt"
     grep -Eiq $'^Content-Type: text/plain; charset=utf-8\r$' "$fixture/headers"

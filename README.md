@@ -347,6 +347,11 @@ vendor/bin/well-known server-config apache --config=well-known.json --origin=htt
 vendor/bin/well-known server-config nginx --config=well-known.json --origin=https://example.com
 ```
 
+For application services, use the [operator upstream map](docs/commands.md#service-forwarding)
+with `--services=services.json`. With Core’s service API, all 23 service
+namespaces are reserved against static publication. Older Core versions retain
+the original ACME and PKI exclusions and cannot configure service forwarding.
+
 The snippet serves the static publication plan at exact URI paths, with the
 Core media types, per-route cache and CORS policy, and
 `X-Content-Type-Options: nosniff`. API Catalog GET and HEAD include the Link
@@ -361,7 +366,7 @@ directives can interpret variables or backreferences. Use an HTTP adapter
 for such targets.
 Within `/.well-known/` it blocks directory-index requests for that root and
 access to dotfiles and common script extensions, including double-extension
-script names. The existing ACME and PKI validation locations keep responsibility
+script names. Existing ACME, PKI validation and explicitly delegated services retain responsibility
 for their own access and headers. An empty plan prints a comment. Add
 `--legacy-security-redirect` if you want `/security.txt` to return a 302 to the
 enabled `/.well-known/security.txt` on the configured HTTPS origin. Confirm that

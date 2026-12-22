@@ -22,9 +22,10 @@ final class ServerCommand extends Command
     {
         parent::__construct('server-config');
 
-        $this->setDescription('Print a virtual host snippet for documents and redirects.')
+        $this->setDescription('Print a virtual host snippet for documents, redirects and services.')
             ->addArgument('server', InputArgument::REQUIRED, 'apache or nginx')
             ->addOption('config', null, InputOption::VALUE_REQUIRED, 'Path to the local configuration file.')
+            ->addOption('services', null, InputOption::VALUE_REQUIRED, 'File mapping service suffixes to upstream origins.')
             ->addOption('origin', null, InputOption::VALUE_REQUIRED, 'Configured public origin for the publication.')
             ->addOption(
                 'validation-profile',
@@ -54,7 +55,10 @@ final class ServerCommand extends Command
 
             $configuration = Configuration::fromArray((new ConfigurationLoader())->load($config));
             $plan = PublicationPlan::fromConfiguration($configuration, $origin, profile: $validationProfile);
-            $snippet = (new ServerSnippet(PublicationChecks::redirects($configuration, $origin, $validationProfile)))->render(
+            $snippet = (new ServerSnippet(
+                PublicationChecks::redirects($configuration, $origin, $validationProfile),
+                self::services($input->getOption('services')),
+            ))->render(
                 $server,
                 $plan,
                 $input->getOption('legacy-security-redirect') === true,
@@ -69,5 +73,18 @@ final class ServerCommand extends Command
         $output->write($snippet, false, OutputInterface::OUTPUT_RAW);
 
         return ExitCode::Success->value;
+    }
+
+    /** @return array<string, mixed> */
+    private static function services(mixed $file): array
+    {
+        if ($file === null) {
+            return [];
+        }
+        if (!\is_string($file)) {
+            throw new InvalidArgumentException('Expected a services file.');
+        }
+
+        return (new ConfigurationLoader())->load($file);
     }
 }
