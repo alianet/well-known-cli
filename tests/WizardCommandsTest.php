@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli\Tests;
 
+use Alianet\WellKnown\Capability\RegistryCoverage;
+use Alianet\WellKnown\Registry\Registry;
 use Alianet\WellKnownCli\Inspection\Inspector;
 use Alianet\WellKnownCli\Inspection\Response;
 use Alianet\WellKnownCli\WizardCommands;
@@ -119,6 +121,22 @@ final class WizardCommandsTest extends TestCase
         $tester = $this->tester();
         self::assertSame(0, $tester->run(['command' => 'registry:info', '--format' => 'json']));
         self::assertStringContainsString('"catalogLevel":"L0"', $tester->getDisplay());
+        $report = json_decode($tester->getDisplay(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($report);
+        if (!class_exists(RegistryCoverage::class)) {
+            self::assertNull($report['handledEntries']);
+            self::assertNull($report['missingEntries']);
+
+            return;
+        }
+
+        /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
+        $coverage = RegistryCoverage::forRegistry(Registry::default());
+        self::assertSame($coverage->total, $report['ianaEntries']);
+        self::assertSame($coverage->handled, $report['handledEntries']);
+        self::assertSame($coverage->missing, $report['missingEntries']);
+        self::assertSame(0, $tester->run(['command' => 'registry:info']));
+        self::assertStringContainsString('handledEntries ' . $coverage->handled, $tester->getDisplay());
     }
 
     public function testRedirectPreviews(): void

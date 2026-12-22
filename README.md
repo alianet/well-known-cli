@@ -5,7 +5,7 @@ documents and inspect their HTTPS deployment. See the [command reference](docs/c
 and [changelog](CHANGELOG.md).
 
 The CLI requires Core 0.1.0 or later. The current
-Composer constraints are PHP `^8.3`, Core `^0.1.0` and
+Composer constraints are PHP `^8.3`, Core `^0.1.0 || ^0.2.0` and
 Symfony Console `^6.4.51 || ^7.4.24 || ^8.1.12`. Composer selects a Console release
 compatible with the runtime PHP version. YAML input and HTTPS inspection have
 additional requirements described below. Linux is qualified for the initial
@@ -418,6 +418,10 @@ vendor/bin/well-known registry:info --format=json
 vendor/bin/well-known inspect https://example.com --config=well-known.json \
   --configured-only --optional=gpc.json --format=json
 ```
+
+`registry:info` reports current IANA registrations, handled registrations and
+missing suffixes. See the [command reference](docs/commands.md#iana-coverage)
+for counting rules and older Core versions.
 
 `inspect` sends GET requests for enabled documents and redirects.
 For configured redirects it checks the first status and a single Location

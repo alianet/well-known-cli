@@ -9,7 +9,7 @@ Run `vendor/bin/well-known COMMAND --help` for option syntax.
 | `describe ID` | Show the entry and capabilities for an exact registry suffix. Concrete-only IDs prompt for `--capability`. Supports `--format=json`. |
 | `describe ID --capability` | Show an exact concrete resource profile, its managed Core modes and optional registration link. Requires Core with the resource capability API. Supports `--format=json`. |
 | `search TERM` | Find suffixes containing a case-insensitive substring. Supports `--format=json`. |
-| `registry:info` | Summarize the bundled catalog (L0) and static definitions. Supports `--format=json`. |
+| `registry:info` | Show [IANA coverage](#iana-coverage), catalog level and static definitions. Supports `--format=json`. |
 | `init` | Print a disabled template. Specify exactly one of `--full` and `--profile=NAME`. Use `--format=json` for JSON or `--schema` for the template schema. |
 | `profile [NAME]` | List profiles or print a named disabled template. Supports `--format=json`. |
 | `validate` | Validate documents and redirects from `--config=FILE`. Add `--origin=PUBLIC_ORIGIN` to assess static publication. Use `--mode=dynamic` for HTTP publishing assessment and `--strict` to fail on warnings. |
@@ -76,3 +76,12 @@ handles argument parsing errors.
 
 See the [README](../README.md) for deployment examples, optional dependencies,
 and the inspection scope.
+
+## IANA coverage
+
+Run `well-known registry:info --format=json` for `ianaEntries`, `handledEntries`
+and `missingEntries` (an ordered array of exact suffixes). Text mode prints
+the same fields. Matrix counts once across both paths. Vendor entries, local
+conventions and archived removals stay outside the IANA total. Missing support
+does not change the command exit code. With Core 0.1.0 the two new fields are
+null because that version lacks the coverage API.

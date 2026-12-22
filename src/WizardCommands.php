@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Alianet\WellKnownCli;
 
 use Alianet\WellKnown\Capability\PublicationMode;
+use Alianet\WellKnown\Capability\RegistryCoverage;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Document\Standard;
@@ -233,12 +234,25 @@ final readonly class WizardCommands
     /** @return array<string, mixed> */
     private function registryInfo(): array
     {
-        $entries = Registry::default()->all();
-        $registered = \count(array_filter($entries, static fn(Entry $entry): bool => $entry->status !== null));
+        $registry = Registry::default();
+        $entries = $registry->all();
+        $vendors = \count(array_filter($entries, static fn(Entry $entry): bool => $entry->status === null));
+        $total = \count($entries) - $vendors;
+        $handled = null;
+        $missing = null;
+        if (class_exists(RegistryCoverage::class)) {
+            /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
+            $coverage = RegistryCoverage::forRegistry($registry);
+            $total = $coverage->total;
+            $handled = $coverage->handled;
+            $missing = $coverage->missing;
+        }
 
         return [
-            'ianaEntries' => $registered,
-            'vendorEntries' => \count($entries) - $registered,
+            'ianaEntries' => $total,
+            'handledEntries' => $handled,
+            'missingEntries' => $missing,
+            'vendorEntries' => $vendors,
             'catalogLevel' => Entry::SUPPORT_LEVEL,
             'staticDefinitions' => \count(Standard::cases()),
         ];
