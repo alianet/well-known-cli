@@ -12,6 +12,7 @@ use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\Dots;
+use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -189,6 +190,9 @@ final class RegistryCommands
     {
         if ($id === 'dots' && class_exists(Dots::class)) {
             return Dots::NOTICE;
+        }
+        if ($id === 'edhoc' && class_exists(Edhoc::class)) {
+            return Edhoc::NOTICE;
         }
         if ($id === 'coap-eap' && class_exists(CoapEap::class)) {
             return CoapEap::NOTICE;

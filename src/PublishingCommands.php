@@ -15,6 +15,7 @@ use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\Dots;
+use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
@@ -255,6 +256,9 @@ final class PublishingCommands
         $id = $input->getArgument('id');
         if ($id === 'dots' && class_exists(Dots::class)) {
             throw new InvalidArgumentException(Dots::NOTICE);
+        }
+        if ($id === 'edhoc' && class_exists(Edhoc::class)) {
+            throw new InvalidArgumentException(Edhoc::NOTICE);
         }
         if ($id === 'coap-eap' && class_exists(CoapEap::class)) {
             throw new InvalidArgumentException(CoapEap::NOTICE);

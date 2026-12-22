@@ -226,6 +226,11 @@ final class RegistryCommandsTest extends TestCase
         $this->assertDescriptionOnly('dots', 'DDoS mitigation', 'external CoAP signal channel');
     }
 
+    public function testEdhocIsDescriptionOnly(): void
+    {
+        $this->assertDescriptionOnly('edhoc', 'CoAP POST', 'external CoAP service');
+    }
+
     public function testCoapHasNoDocumentMode(): void
     {
         self::assertStringNotContainsString('"coap"', $this->runCli('init', '--full', '--format=json')[0]);

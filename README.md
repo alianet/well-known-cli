@@ -39,6 +39,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/cmp` | Certificate management over HTTP with an application PKI handler. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/cmp.md) |
 | `/.well-known/coap-eap` | EAP authentication over CoAP. | L0 | C0 | Describe only | — | [Guide](docs/standards/coap-eap.md) |
 | `/.well-known/dots/{operation}` | DDoS mitigation signaling over CoAP. | L0 | C0 | Describe only | — | [Guide](docs/standards/dots.md) |
+| `/.well-known/edhoc` | EDHOC key exchange over CoAP. | L0 | C0 | Describe only | — | [Guide](docs/standards/edhoc.md) |
 | `/.well-known/gpc.json` | Global Privacy Control declaration. | L2 | C0 | Static | Fields | [Guide](docs/standards/gpc.json.md) |
 | `/.well-known/security.txt` | Vulnerability disclosure contacts and policy. | L2 | C0 | Static | Fields | [Guide](docs/standards/security.txt.md) |
 | `/.well-known/tdmrep.json` | Text and data mining reservation rules. | L2 | C0 | Static | Fields | [Guide](docs/standards/tdmrep.json.md) |

@@ -17,6 +17,7 @@ use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\CyclicTrigger;
 use Alianet\WellKnown\Http\Dots;
+use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -135,6 +136,9 @@ final class ServerSnippet
         }
         if ($suffix === 'dots') {
             throw new InvalidArgumentException(class_exists(Dots::class) ? Dots::NOTICE : 'DOTS cannot use an HTTP proxy.');
+        }
+        if ($suffix === 'edhoc') {
+            throw new InvalidArgumentException(class_exists(Edhoc::class) ? Edhoc::NOTICE : 'EDHOC cannot use an HTTP proxy.');
         }
         if ($suffix === 'coap-eap') {
             throw new InvalidArgumentException(class_exists(CoapEap::class) ? CoapEap::NOTICE : 'CoAP-EAP cannot use an HTTP proxy.');

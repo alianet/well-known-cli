@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe EDHOC and reject HTTP proxy and document settings.
+
 - Describe DOTS and reject HTTP publication and proxy settings.
 
 - Describe and proxy cyclic trigger requests on the exact go path.
