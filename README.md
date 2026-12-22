@@ -47,6 +47,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/mud` | Manufacturer Usage Description file at the withdrawn registration. | L2 | C0 | Static | Fields | [Guide](docs/standards/mud.md) |
 | `/.well-known/ohttp-gateway` | Oblivious HTTP key discovery and encapsulated requests. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/ohttp-gateway.md) |
 | `/.well-known/privacy-sandbox-attestations.json` | Google Privacy Sandbox attestation file (deprecated). | L2 | C0 | Static | Fields | [Guide](docs/standards/privacy-sandbox-attestations.json.md) |
+| `/.well-known/probing.txt` | Network measurement description and contacts. | L2 | C0 | Static | Fields | [Guide](docs/standards/probing.txt.md) |
 | `/.well-known/related-website-set.json` | Related Website Set primary or member file (deprecated). | L2 | C0 | Static | Fields | [Guide](docs/standards/related-website-set.json.md) |
 | `/.well-known/security.txt` | Vulnerability disclosure contacts and policy. | L2 | C0 | Static | Fields | [Guide](docs/standards/security.txt.md) |
 | `/.well-known/stun-key` | STUN key delivery over mutually authenticated HTTPS. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/stun-key.md) |
@@ -227,7 +228,7 @@ profiles to opt in to a distinct set of disabled entries.
 | --- | --- |
 | `identity` | `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
 | `matrix` | `matrix/client`, `matrix/server` |
-| `publishing` | `tdmrep.json`, `trust.txt` |
+| `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt` |
 | `redirects` | `caldav`, `carddav`, `change-password` |
 
 ## Configuration adapter

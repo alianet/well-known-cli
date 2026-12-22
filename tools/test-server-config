@@ -55,6 +55,12 @@ $endpoints = [
         'content' => file_get_contents('/cli/tests/related-website-set.json'),
     ],
     'mud' => ['enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{}'],
+    'probing.txt' => [
+        'enabled' => true,
+        'contact' => ['mailto:lab@example.com'],
+        'expires' => gmdate(DATE_ATOM, filemtime(__FILE__) + 86400),
+        'description' => 'IPv6 measurements',
+    ],
     'security.txt' => [
         'enabled' => true,
         'contact' => ['mailto:security@example.com'],
@@ -481,6 +487,10 @@ PHP
     request 404 /.well-known/est/%2569tem
     request 400 /.well-known/est/devices/%63acerts
     request 404 /.well-known/est-other/item
+    request 200 /.well-known/probing.txt
+    cmp "$fixture/body" "$fixture/public/.well-known/probing.txt"
+    grep -Eiq $'^Content-Type: text/plain; charset=utf-8\r$' "$fixture/headers"
+    request 404 /.well-known/probing.txt/extra
     request 200 /.well-known/trust.txt
     printf 'member=https://News.example.org/\n' | cmp "$fixture/body" -
     grep -Eiq $'^Content-Type: text/plain; charset=utf-8\r$' "$fixture/headers"
@@ -545,7 +555,7 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
-                 'trust.txt', 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
+                 'probing.txt', 'trust.txt', 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

@@ -38,6 +38,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/stun-key',
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
+            '/public/.well-known/probing.txt',
             '/public/.well-known/trust.txt',
             '/public/.well-known/dnt-policy.txt',
             '/public/.well-known/mud',
@@ -94,6 +95,26 @@ final class PublishingCommandsTest extends TestCase
     {
         $body = (string) file_get_contents(__DIR__ . '/attestations.json');
         $this->checkFile('privacy-sandbox-attestations.json', 'deprecated', $body . "\r\n");
+    }
+
+    public function testProbingTxt(): void
+    {
+        $id = 'probing.txt';
+        $expires = (new DateTimeImmutable('+30 days'))->format(\DATE_ATOM);
+        $line = "Contact: mailto:lab@example.com\nExpires: $expires";
+        self::assertStringContainsString($id, $this->runCli('init', '--profile=publishing', '--format=json')[0]);
+        self::assertStringContainsString('permanent', $this->runCli('describe', $id)[0]);
+        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'contact' => ['mailto:lab@example.com'], 'expires' => $expires]]);
+        $host = '--origin=https://example.com';
+        self::assertSame(0, $this->runCli('validate', $config, $host)[2]);
+        self::assertSame([$line . "\n", '', 0], $this->runCli('render', $id, $config));
+        self::assertSame(0, $this->publish('generate')[2]);
+        self::assertSame($line . "\n", file_get_contents($this->root . '/public/.well-known/' . $id));
+        foreach (['nginx', 'apache'] as $server) {
+            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
+            self::assertSame(0, $code, $errors);
+            self::assertStringContainsString('text/plain', $snippet);
+        }
     }
 
     public function testTrustTxt(): void

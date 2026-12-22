@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support RFC 9511 probe descriptions at `/.well-known/probing.txt` (L2).
+
 - Include trust.txt in the publishing profile and static publishing commands.
 
 - Include dnt-policy.txt in the website profile and static publishing commands.

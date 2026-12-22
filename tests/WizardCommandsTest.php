@@ -37,6 +37,16 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
+    public function testInspectProbingTxt(): void
+    {
+        $this->checkFileBytes(
+            'probing.txt',
+            "Contact: mailto:lab@example.com\nExpires: 2099-01-01T00:00:00Z\n",
+            'text/plain; charset=utf-8',
+            ['contact' => ['mailto:lab@example.com'], 'expires' => '2099-01-01T00:00:00Z'],
+        );
+    }
+
     public function testInspectTrustTxt(): void
     {
         $line = 'belongto=https://Group.example.org/';
