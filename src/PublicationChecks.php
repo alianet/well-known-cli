@@ -34,7 +34,7 @@ final class PublicationChecks
             return;
         }
 
-        foreach (self::routes($configuration) as $id => $redirect) {
+        foreach ($configuration->routes as $id => $redirect) {
             yield $id => $redirect->assess($origin, $profile);
         }
     }
@@ -46,7 +46,7 @@ final class PublicationChecks
         ValidationProfile $profile = ValidationProfile::Strict,
     ): array {
         $paths = [];
-        foreach (self::routes($configuration) as $id => $redirect) {
+        foreach ($configuration->routes as $id => $redirect) {
             $result = $redirect->assess($origin, $profile);
             if ($result->publication !== AssessmentStatus::Accepted || $result->path === null) {
                 throw new InvalidArgumentException($id . ': ' . ($result->issues[0]->message ?? 'Invalid redirect.'));
@@ -56,11 +56,5 @@ final class PublicationChecks
         }
 
         return $paths;
-    }
-
-    /** @return array<string, RedirectRoute> */
-    private static function routes(Configuration $configuration): array
-    {
-        return class_exists(RedirectRoute::class) ? $configuration->routes : [];
     }
 }

@@ -241,21 +241,12 @@ final readonly class WizardCommands
         $registry = Registry::default();
         $entries = $registry->all();
         $vendors = \count(array_filter($entries, static fn(Entry $entry): bool => $entry->status === null));
-        $total = \count($entries) - $vendors;
-        $handled = null;
-        $missing = null;
-        if (class_exists(RegistryCoverage::class)) {
-            /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
-            $coverage = RegistryCoverage::forRegistry($registry);
-            $total = $coverage->total;
-            $handled = $coverage->handled;
-            $missing = $coverage->missing;
-        }
+        $coverage = RegistryCoverage::forRegistry($registry);
 
         return [
-            'ianaEntries' => $total,
-            'handledEntries' => $handled,
-            'missingEntries' => $missing,
+            'ianaEntries' => $coverage->total,
+            'handledEntries' => $coverage->handled,
+            'missingEntries' => $coverage->missing,
             'vendorEntries' => $vendors,
             'catalogLevel' => Entry::SUPPORT_LEVEL,
             'staticDefinitions' => \count(Standard::cases()),

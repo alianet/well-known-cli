@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli;
 
-use Alianet\WellKnown\Configuration\RedirectRoute;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Http\Route;
 
@@ -52,9 +51,7 @@ enum Profile: string
     public function definitions(): array
     {
         if ($this === self::Redirects) {
-            return class_exists(RedirectRoute::class)
-                ? array_values(array_filter(Route::cases(), static fn(Route $route): bool => $route->isRedirect()))
-                : [];
+            return array_values(array_filter(Route::cases(), static fn(Route $route): bool => $route->isRedirect()));
         }
 
         $ids = self::ENDPOINT_IDS[$this->value];

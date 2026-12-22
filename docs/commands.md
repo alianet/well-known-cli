@@ -7,7 +7,7 @@ Run `vendor/bin/well-known COMMAND --help` for option syntax.
 | `commands` | List available commands. Also the default when invoked without a command. |
 | `list` | List offline IANA entries and vendor extensions with Core levels, modes and paths. Use `--format=json` for structured output. |
 | `describe ID` | Show the entry and capabilities for an exact registry suffix. Concrete-only IDs prompt for `--capability`. Supports `--format=json`. |
-| `describe ID --capability` | Show an exact concrete resource profile, its managed Core modes and optional registration link. Requires Core with the resource capability API. Supports `--format=json`. |
+| `describe ID --capability` | Show an exact concrete resource profile, its managed Core modes and optional registration link. Supports `--format=json`. |
 | `search TERM` | Find suffixes containing a case-insensitive substring. Supports `--format=json`. |
 | `registry:info` | Show [IANA coverage](#iana-coverage), catalog level and static definitions. Supports `--format=json`. |
 | `init` | Print a disabled template. Specify exactly one of `--full` and `--profile=NAME`. Use `--format=json` for JSON or `--schema` for the template schema. |
@@ -33,8 +33,7 @@ Review proposed configuration changes before applying them to the source file.
 
 The `validate`, `doctor`, `render`, `generate`, `status`, `clean` and
 `server-config` commands accept `--validation-profile=strict|development|testing`.
-The default is `strict`. With a Core version that provides publication
-assessment, `validate` and `doctor` without `--origin` check fields only in
+The default is `strict`. `validate` and `doctor` without `--origin` check fields only in
 all profiles. `render` applies field rules and writes the configured values
 verbatim. It does not evaluate origin binding or publication mode.
 
@@ -60,13 +59,12 @@ configuration is supplied. `--strict` is a warning-as-error switch for
 assessed. A preview can be locally accepted while the strict local checks
 fail. Production readiness is always unverified by these commands.
 
-[Discovery redirects](../README.md#discovery-redirects) require Core with
-`RedirectRoute`. Use `init --profile=redirects --authoring-schema` for editable
-settings. Supply only `location` to `configure`. Use `--origin` with `doctor`
+Run `init --profile=redirects --authoring-schema` to see editable settings for
+[discovery redirects](../README.md#discovery-redirects). Supply only `location`
+to `configure`. Use `--origin` with `doctor`
 to include redirect assessments. WebFinger requires an application provider.
 
-For nonempty plans, `server-config` requires a Core version that provides
-static response policies. See the [static server instructions](../README.md#apache-and-nginx-configuration)
+`server-config` uses Core’s static response policies. See the [static server instructions](../README.md#apache-and-nginx-configuration)
 for HTTP behavior and virtual-host requirements.
 
 Exit code 0 indicates success. Code 1 indicates an unsuccessful operation
@@ -83,12 +81,11 @@ Run `well-known registry:info --format=json` for `ianaEntries`, `handledEntries`
 and `missingEntries` (an ordered array of exact suffixes). Text mode prints
 the same fields. Matrix counts once across both paths. Vendor entries, local
 conventions and archived removals stay outside the IANA total. Missing support
-does not change the command exit code. With Core 0.1.0 the two new fields are
-null because that version lacks the coverage API.
+does not change the command exit code.
 
 ### Service forwarding
 
-With Core's service API, add `--services=services.json` to `server-config apache`
+Add `--services=services.json` to `server-config apache`
 or `server-config nginx`. Keep the normal `--config` and `--origin` options.
 For service-only hosting use `{}` as the document configuration. The separate
 operator file maps reserved suffixes to fixed upstream origins, for example

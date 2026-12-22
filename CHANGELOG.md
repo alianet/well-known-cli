@@ -2,79 +2,60 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-22
+
+**Upgrade requirement** — CLI 0.2.0 requires Core `^0.2.0`. See the
+[release notes](docs/releases/0.2.0.md) for upgrade instructions.
+
+### Static publishing
+
 - Support ORD 1.18.0 configuration at `/.well-known/open-resource-discovery` (L2).
 - Support traffic advice for prefetch proxies at `/.well-known/traffic-advice` (L2).
 - Support Terraform remote service discovery and login metadata at `/.well-known/terraform.json` (L2).
 - Support Tor relay RSA fingerprints and Ed25519 public master keys under `/.well-known/tor-relay/` (L2).
 - Support Internet Computer custom domains at `/.well-known/ic-domains` (L2).
 - Support CSV metadata location templates at `/.well-known/csvm` (L2).
-
 - Support RFC 7072 reputation query templates at `/.well-known/repute-template` (L2).
-
 - Support RFC 9511 probe descriptions at `/.well-known/probing.txt` (L2).
-
 - Include trust.txt in the publishing profile and static publishing commands.
-
 - Include dnt-policy.txt in the website profile and static publishing commands.
-
-- Validate and proxy the STUN key service over mutually authenticated HTTPS.
-
 - Include the TPCD grace period file in the security profile and static publishing commands.
-
 - Include related-website-set.json in the security profile and static publishing commands.
-
 - Include supplied Privacy Sandbox attestations in the security profile and static publishing commands.
-
 - Include mud in the security profile and publish supplied files with their selected media type.
-
 - Support http-opportunistic in the security profile and static publishing commands.
 
+### Service validation and forwarding
+
+- Validate and proxy the STUN key service over mutually authenticated HTTPS.
 - Describe Thread and validate optional HTTP delegation for its exact path.
-
 - Describe CoRE Resource Directory simple registration and reject HTTP proxies for `rd`.
-
 - Describe, validate and proxy individual pki-validation filenames.
-
 - Describe, validate and proxy the exact OHTTP gateway path.
-
 - Describe, validate and proxy canonical RFC 6920 object names.
-
 - Validate Mercure hub origins and proxy unbuffered event streams.
-
 - Validate MASQUE delegation and generate HTTP/1.1 Upgrade rules for Apache and Nginx.
-
 - Describe, validate and proxy Looking Glass v1 command paths.
-
 - Validate and proxy configured WebRTC IdP protocol paths.
-
 - Describe, validate and proxy the three HOBA POST operations.
-
 - Describe, validate and proxy single-segment genid lookups.
-
 - Validate and proxy exact EST operation paths with optional CA labels.
-
 - Describe EDHOC and reject HTTP proxy and document settings.
-
 - Describe DOTS and reject HTTP publication and proxy settings.
-
 - Describe and proxy cyclic trigger requests on the exact go path.
-
 - Describe CoAP-EAP and reject HTTP proxy and document settings.
-
 - Validate and delegate the CoAP WebSocket handshake on its exact path.
-
 - Validate and proxy CMP paths for configured certificate profiles.
-
 - Describe BRSKI and proxy only registered operations to a validated upstream.
-
 - Describe external BACnet/WS discovery and validate and proxy its exact path.
-
 - Describe appspecific and validate and proxy individual reverse DNS file names.
-
 - Describe ACME HTTP-01 and validate service proxy targets with `validate --services`.
-
 - Forward explicit service namespaces with `server-config --services` and reserve all 23 service paths against static publication.
-- Allow Core `^0.1.0 || ^0.2.0` and report IANA coverage in `registry:info`.
+
+### Registry, configuration and inspection
+
+- Require Core `^0.2.0`. Projects that keep Core 0.1.x should stay on CLI 0.1.x.
+- Report IANA coverage in `registry:info`.
 - Check the guide index, shared guide text and README rows against installed Core during QA.
 - Configure, validate and inspect CalDAV, CardDAV and change-password redirects
   with Core's new route configuration API. Generate Apache and Nginx rules.
@@ -82,7 +63,7 @@
   Suggest `--capability` for concrete-only IDs and explain WebFinger hosting.
 - Add identity, matrix, publishing and redirects profiles while preserving
   existing named selections.
-- Inspect deployments in batches of 32 with a 10-second budget each.
+- Inspect deployments in batches of up to 32 with a 10-second budget per batch.
   Cache-Control, CORS, Link and redirect mismatches now fail inspection.
 
 ## 0.1.0 — 2026-12-18

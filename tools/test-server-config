@@ -307,7 +307,7 @@ check_server() {
     test "$(cat "$fixture/body")" = script
     request 404 /.well-known/idp-proxy/default
     request 400 /.well-known/idp-proxy/%762
-    request 403 "/.well-known/stun-key?service=stun&name=turn1" -H "X-SSL-Client-Verify: SUCCESS"
+    request_host=example.com:$public_port request 403 "/.well-known/stun-key?service=stun&name=turn1" -H "X-SSL-Client-Verify: SUCCESS"
     request 200 /.well-known/ohttp-gateway
     test "$(cat "$fixture/body")" = gateway
     request 404 /.well-known/ohttp-gateway/extra

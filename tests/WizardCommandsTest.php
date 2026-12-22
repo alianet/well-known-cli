@@ -243,14 +243,6 @@ final class WizardCommandsTest extends TestCase
         self::assertStringContainsString('"catalogLevel":"L0"', $tester->getDisplay());
         $report = json_decode($tester->getDisplay(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($report);
-        if (!class_exists(RegistryCoverage::class)) {
-            self::assertNull($report['handledEntries']);
-            self::assertNull($report['missingEntries']);
-
-            return;
-        }
-
-        /** @var RegistryCoverage&object{total: int, handled: int, missing: list<string>} $coverage */
         $coverage = RegistryCoverage::forRegistry(Registry::default());
         self::assertSame($coverage->total, $report['ianaEntries']);
         self::assertSame($coverage->handled, $report['handledEntries']);

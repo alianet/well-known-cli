@@ -263,7 +263,7 @@ final class PublishingCommands
             'masque' => Masque::class,
             'coap' => Coap::class,
         ][$id] ?? null;
-        $notice = $external !== null && class_exists($external) ? $external::NOTICE : CoapOnly::notice($id);
+        $notice = $external !== null ? $external::NOTICE : CoapOnly::notice($id);
         if ($notice !== null) {
             throw new InvalidArgumentException($notice);
         }

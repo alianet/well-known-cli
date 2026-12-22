@@ -1,20 +1,28 @@
 # Alianet Well-Known CLI
 
 Discover well-known URI definitions, validate configuration, publish static
-documents and inspect their HTTPS deployment. See the [command reference](docs/commands.md)
-and [changelog](CHANGELOG.md).
+documents and inspect their HTTPS deployment. See the [command reference](docs/commands.md),
+[0.2.0 release notes](docs/releases/0.2.0.md) and [changelog](CHANGELOG.md).
 
-The CLI requires Core 0.1.0 or later. The current
-Composer constraints are PHP `^8.3`, Core `^0.1.0 || ^0.2.0` and
-Symfony Console `^6.4.51 || ^7.4.24 || ^8.1.12`. Composer selects a Console release
-compatible with the runtime PHP version. YAML input and HTTPS inspection have
-additional requirements described below. Linux is qualified for the initial
-CLI 0.1.0 release with PHP 8.3–8.6 and Symfony 6.4, 7.4, 8.1 and 8.2 on
-compatible PHP runtimes. Native Windows and macOS compatibility is unverified
-and qualification is planned after publication. Optional YAML
-requires a patched release (6.4.50+, 7.4.23+, 8.1.11+ or 8.2). Install
-the CLI in the consuming project with `composer require alianet/well-known-cli`
-and run `vendor/bin/well-known commands`.
+## Installation and requirements
+
+Install CLI 0.2.x in the consuming project. Composer installs Core 0.2.x
+as a dependency.
+
+```sh
+composer require alianet/well-known-cli:^0.2.0
+vendor/bin/well-known commands
+```
+
+CLI 0.2.0 requires PHP `^8.3`, Core `^0.2.0` and Symfony Console
+`^6.4.51 || ^7.4.24 || ^8.1.12`. If your project explicitly requires Core
+0.1.x, [upgrade both packages together](docs/releases/0.2.0.md).
+
+Optional YAML input requires Symfony YAML 6.4.50+, 7.4.23+ or 8.1.11+
+within the respective major versions. HTTPS inspection requires cURL and PHP
+process pipes on a Unix-like system. Linux is the target platform for 0.2.0.
+See [CI](#ci) for the configured test matrix. Native Windows and macOS
+compatibility remains unverified.
 
 ## Supported Well-Known URIs
 
@@ -153,23 +161,30 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 
 With `well-known` and `well-known-cli` in sibling directories, run the following
 from `well-known-cli`. The temporary Composer configuration assigns a development
-version to the local core snapshot for dependency resolution.
+version to the local Core snapshot. A temporary copy of the project manifest
+allows that development version without changing the project's dependency
+constraints or lock file.
 
 ```sh
 (
-  export COMPOSER_HOME="$(mktemp -d)"
-  trap 'rm -rf "$COMPOSER_HOME"' EXIT
+  set -e
+  COMPOSER_HOME="$(mktemp -d)"
+  COMPOSER="$(mktemp ./composer-local-XXXXXX.json)"
+  export COMPOSER_HOME COMPOSER
+  trap 'rm -rf "$COMPOSER_HOME" "$COMPOSER" "${COMPOSER%.json}.lock"' EXIT
+  cp composer.json "$COMPOSER"
   cat > "$COMPOSER_HOME/config.json" <<'JSON'
-{"repositories":[{"type":"path","url":"../well-known","options":{"versions":{"alianet/well-known":"0.1.x-dev"},"symlink":false}}]}
+{"repositories":[{"type":"path","url":"../well-known","options":{"versions":{"alianet/well-known":"0.2.x-dev"},"symlink":false}}]}
 JSON
-  composer install --no-interaction --prefer-dist
+  composer require --no-update alianet/well-known:0.2.x-dev
+  composer update --no-interaction --prefer-dist
   php bin/well-known --help
   composer qa
   composer audit
 )
 ```
 
-Composer writes dependency files under `vendor/` and a local lock file. The CLI
+Composer writes dependency files under `vendor/`. The CLI
 has no install hooks. Installation and help leave application configuration and
 public files untouched. A consuming project uses `vendor/bin/well-known`.
 
@@ -288,11 +303,11 @@ Uploads are skipped for fork pull requests and Dependabot runs; upload errors fa
 ## Distribution check
 
 Run the consumer smoke test from a source checkout with PHP CLI and Composer.
-Use a CLI ZIP produced by `composer archive --format=zip` and supply its version
-explicitly. Core is acquired from Packagist using real release metadata.
+Use a CLI ZIP produced by `composer archive --format=zip` and pass the Core version,
+archive path and CLI version in that order. Core is acquired from Packagist using real release metadata.
 
 ```sh
-tools/test-release-install 0.1.0 /path/to/cli.zip CLI_VERSION
+tools/test-release-install 0.2.0 /path/to/cli.zip 0.2.0
 ```
 
 The test installs into a temporary project and lets Composer resolve the runtime
@@ -356,10 +371,6 @@ public-address restrictions.
 
 ## Discovery redirects
 
-Redirect configuration requires Core with `Configuration::$routes` and
-`RedirectRoute`. Core 0.1.0 predates this API. With older Core the full
-starter and upgrade preview include documents only.
-
 Start with `init --profile=redirects`. For example, save this as `well-known.json`.
 
 ```json
@@ -387,9 +398,8 @@ vendor/bin/well-known server-config nginx --config=well-known.json --origin=http
 ```
 
 For application services, use the [operator upstream map](docs/commands.md#service-forwarding)
-with `--services=services.json`. With Core’s service API, all 23 service
-namespaces are reserved against static publication. Older Core versions retain
-the original ACME and PKI exclusions and cannot configure service forwarding.
+with `--services=services.json`. Core reserves all 23 service namespaces
+against static publication.
 
 The snippet serves the static publication plan at exact URI paths, with the
 Core media types, per-route cache and CORS policy, and
@@ -465,7 +475,7 @@ vendor/bin/well-known inspect https://example.com --config=well-known.json \
 
 `registry:info` reports current IANA registrations, handled registrations and
 missing suffixes. See the [command reference](docs/commands.md#iana-coverage)
-for counting rules and older Core versions.
+for counting rules.
 
 `inspect` sends GET requests for enabled documents and redirects.
 For configured redirects it checks the first status and a single Location
@@ -491,7 +501,7 @@ HTTPS uses the default port and certificate verification. Every hop resolves
 the same qualified hostname, rejects non-public answers and pins the connection
 to a validated address. Document redirects accept same-origin absolute URLs and simple
 root-relative paths. The inspector processes sequential batches of up to 32
-endpoints, each with a fresh 10-second budget. Each document permits up to
+endpoints. Each batch has a 10-second budget. Each document permits up to
 three redirect hops. Limits include 2 seconds per DNS lookup and
 connection setup, and 16 KiB of headers and 256 KiB of body per response.
 Reports omit remote header values and response bodies.

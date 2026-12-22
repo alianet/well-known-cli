@@ -8,7 +8,6 @@ use Alianet\WellKnown\Capability\ResourceCapability;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Http\Ashrae;
-use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
@@ -188,19 +187,19 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
-        if ($id === 'mercure' && class_exists(Mercure::class)) {
+        if ($id === 'mercure') {
             return Mercure::NOTICE . ' Delegate the exact hub path via server-config --services.';
         }
-        if ($id === 'masque' && class_exists(Masque::class)) {
+        if ($id === 'masque') {
             return Masque::NOTICE . ' Delegate HTTP/1.1 via server-config --services.';
         }
-        if ($id === 'coap' && class_exists(Coap::class)) {
+        if ($id === 'coap') {
             return Coap::NOTICE . ' Delegate the HTTP GET handshake via server-config --services.';
         }
-        if ($id === 'ashrae' && class_exists(Ashrae::class)) {
+        if ($id === 'ashrae') {
             return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
         }
-        if ($id === 'thread' && class_exists(Thread::class)) {
+        if ($id === 'thread') {
             return Thread::NOTICE . ' For HTTP only, delegate the exact path via server-config --services.';
         }
         return CoapOnly::notice($id) ?? self::providerRequirement($id);
@@ -230,7 +229,7 @@ final class RegistryCommands
         if ($id === 'cmp') {
             return 'Proxy CMP POST (application/pkixcmp) to an application provider via server-config --services. Profiles use /p/{name}.';
         }
-        if ($id === 'brski' && class_exists(Brski::class)) {
+        if ($id === 'brski') {
             return 'Delegate BRSKI operations via server-config --services. The application provider validates artifacts and decides vouchers. '
                 . 'Only requestvoucher supports redirect.';
         }

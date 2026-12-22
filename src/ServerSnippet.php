@@ -135,10 +135,6 @@ final class ServerSnippet
                 array_push($proxies, ...$this->operationProxies($origin, $target, self::OPERATION_SERVICES[$suffix]));
                 continue;
             }
-            if ($suffix === 'ashrae') {
-                $proxies[] = [$this->ashraePath($origin), self::upstream($target, $origin)];
-                continue;
-            }
             if ($suffix !== 'appspecific') {
                 $proxies[] = [$this->servicePath($suffix, $origin), self::upstream($target, $origin)];
                 continue;
@@ -151,58 +147,19 @@ final class ServerSnippet
 
     private function servicePath(string $suffix, string $origin): ServicePath
     {
-        if ($suffix === 'thread') {
-            if (!class_exists(Thread::class)) {
-                throw new InvalidArgumentException('Thread delegation requires compatible Core.');
-            }
-
-            return Thread::path();
-        }
-        if ($suffix === 'pki-validation') {
-            if (!class_exists(PkiValidation::class)) {
-                throw new InvalidArgumentException('PKI validation requires compatible Core.');
-            }
-            $issue = PkiValidation::originIssue(Origin::fromString($origin), $this->profile);
-            if ($issue?->severity === Severity::Error) {
-                throw new InvalidArgumentException($issue->message);
-            }
-
-            return PkiValidation::path();
-        }
-        return self::lookupPath($suffix);
-    }
-
-    private static function lookupPath(string $suffix): ServicePath
-    {
-        if ($suffix === 'ni') {
-            if (!class_exists(Ni::class)) {
-                throw new InvalidArgumentException('NI delegation requires compatible Core.');
-            }
-
-            return Ni::path();
-        }
-        if ($suffix === 'genid') {
-            if (!class_exists(Genid::class)) {
-                throw new InvalidArgumentException('Genid delegation requires compatible Core.');
-            }
-
-            return Genid::path();
-        }
-        if ($suffix !== 'cyclic-trigger') {
-            return new ServicePath($suffix);
-        }
-        if (!class_exists(CyclicTrigger::class)) {
-            throw new InvalidArgumentException('Cyclic trigger delegation requires compatible Core.');
-        }
-
-        return CyclicTrigger::path();
+        return match ($suffix) {
+            'ashrae' => $this->discoveryPath(Ashrae::class, $origin),
+            'pki-validation' => $this->discoveryPath(PkiValidation::class, $origin),
+            'thread' => Thread::path(),
+            'ni' => Ni::path(),
+            'genid' => Genid::path(),
+            'cyclic-trigger' => CyclicTrigger::path(),
+            default => new ServicePath($suffix),
+        };
     }
 
     private static function requireHttpService(string $suffix): void
     {
-        if (!class_exists(ServicePath::class)) {
-            throw new InvalidArgumentException('Expected a supported service suffix.');
-        }
         $notice = CoapOnly::notice($suffix);
         if ($notice !== null) {
             throw new InvalidArgumentException($notice);
@@ -212,10 +169,6 @@ final class ServerSnippet
     /** @return array{ServicePath, Origin} */
     private static function coapProxy(string $origin, mixed $target): array
     {
-        if (!class_exists(Coap::class)) {
-            throw new InvalidArgumentException('CoAP delegation requires compatible Core.');
-        }
-
         return [Coap::path(), Coap::upstream(Origin::fromString($origin), $target)];
     }
 
@@ -225,9 +178,6 @@ final class ServerSnippet
         [$service, $key, $name] = $suffix === 'est'
             ? [Est::class, 'labels', 'EST']
             : [IdpProxy::class, 'protocols', 'IdP proxy'];
-        if (!class_exists($service)) {
-            throw new InvalidArgumentException($name . ' delegation requires compatible Core.');
-        }
         $settings = \is_array($target) ? $target : ['upstream' => $target];
         if (array_diff(array_keys($settings), ['upstream', $key]) !== []) {
             throw new InvalidArgumentException('Unexpected ' . $name . ' service option.');
@@ -242,9 +192,6 @@ final class ServerSnippet
     /** @return list<array{ServicePath, Origin}> */
     private static function cmpProxies(string $origin, mixed $target): array
     {
-        if (!class_exists(Cmp::class)) {
-            throw new InvalidArgumentException('CMP delegation requires compatible Core.');
-        }
         $settings = \is_array($target) ? $target : ['upstream' => $target];
         if (array_diff(array_keys($settings), ['upstream', 'profiles']) !== []) {
             throw new InvalidArgumentException('Unexpected CMP service option.');
@@ -261,9 +208,6 @@ final class ServerSnippet
      */
     private function operationProxies(string $origin, mixed $target, string $service): array
     {
-        if (!class_exists($service)) {
-            throw new InvalidArgumentException(strtoupper((string) array_search($service, self::OPERATION_SERVICES, true)) . ' delegation requires compatible Core.');
-        }
         $upstream = self::upstream($target, $origin);
         $this->checkTransport($origin, $upstream, $service);
 
@@ -281,17 +225,15 @@ final class ServerSnippet
         }
     }
 
-    private function ashraePath(string $origin): ServicePath
+    /** @param class-string<Ashrae|PkiValidation> $service */
+    private function discoveryPath(string $service, string $origin): ServicePath
     {
-        if (!class_exists(Ashrae::class)) {
-            throw new InvalidArgumentException('BACnet/WS discovery requires compatible Core.');
-        }
-        $issue = Ashrae::originIssue(Origin::fromString($origin), $this->profile);
+        $issue = $service::originIssue(Origin::fromString($origin), $this->profile);
         if ($issue?->severity === Severity::Error) {
             throw new InvalidArgumentException($issue->message);
         }
 
-        return Ashrae::path();
+        return $service::path();
     }
 
     private static function exact(ServicePath $path): bool
@@ -303,8 +245,8 @@ final class ServerSnippet
     private function applicationProxies(string $origin, mixed $target): array
     {
         $proxies = [];
-        if (!class_exists(AppSpecific::class) || !\is_array($target) || $target === []) {
-            throw new InvalidArgumentException('Expected an appspecific name to upstream map and compatible Core.');
+        if (!\is_array($target) || $target === []) {
+            throw new InvalidArgumentException('Expected an appspecific name to upstream map.');
         }
         $issue = AppSpecific::originIssue(Origin::fromString($origin), $this->profile);
         if ($issue?->severity === Severity::Error) {
@@ -318,13 +260,6 @@ final class ServerSnippet
         }
 
         return $proxies;
-    }
-
-    /** @return list<string> */
-    private static function reservedSuffixes(): array
-    {
-        // Older Core releases only support the original external challenge paths.
-        return class_exists(ServicePath::class) ? ServicePath::SUFFIXES : ['acme-challenge', 'pki-validation'];
     }
 
     /** @param list<array{ServicePath, Origin}> $proxies */
@@ -342,7 +277,7 @@ final class ServerSnippet
                 $exact .= '(?!' . str_replace('.', '\\.', $path->template) . '$)';
             }
         }
-        $delegated = array_intersect(self::reservedSuffixes(), ['acme-challenge', 'pki-validation', ...$proxied]);
+        $delegated = array_intersect(ServicePath::SUFFIXES, ['acme-challenge', 'pki-validation', ...$proxied]);
 
         return '^' . $exact . '/\.well-known(?:/?$|/'
             . '(?!(?:' . implode('|', $delegated) . ')(?:/|$))(?:[^/]+/)*'
@@ -580,7 +515,7 @@ final class ServerSnippet
         [$canonical, $pattern, $match] = self::proxyPatterns($path, $prefix);
         $opening = '{';
         [$host, $preserve, $nginxGuard, $apacheGuard] = self::proxyHost($path, $origin, $pattern);
-        if (class_exists(AcmeChallenge::class) && $path->suffix === AcmeChallenge::ID) {
+        if ($path->suffix === AcmeChallenge::ID) {
             $canonical = $prefix . '/' . AcmeChallenge::TOKEN_PATTERN;
             $opening .= "\n    access_log off;";
         }
@@ -616,10 +551,6 @@ final class ServerSnippet
 
     private function validateOptions(string $server, PublicationPlan $plan, bool $legacySecurityRedirect): void
     {
-        if ($this->services !== [] && !class_exists(ServicePath::class)) {
-            throw new InvalidArgumentException('Server configuration requires Core with service path protection.');
-        }
-
         if (!\in_array($server, ['apache', 'nginx'], true)) {
             throw new InvalidArgumentException('Choose apache or nginx.');
         }
@@ -697,7 +628,7 @@ final class ServerSnippet
     {
         self::assertSupported($uri, $file->mediaType);
         if ($policy === null) {
-            throw new InvalidArgumentException('Server configuration requires a Core version with static response policies.');
+            throw new InvalidArgumentException('Missing static response policy for ' . $uri . '.');
         }
 
         self::assertPolicy($policy, $file->mediaType);
@@ -729,7 +660,7 @@ final class ServerSnippet
         if (
             preg_match('~\A/\.well-known/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\z~', $uri) !== 1
             || preg_match('~' . self::protectedPath() . '~D', $uri) === 1
-            || preg_match('~\A/\.well-known/(?:' . implode('|', self::reservedSuffixes()) . ')(?:/|\z)~', $uri) === 1
+            || preg_match('~\A/\.well-known/(?:' . implode('|', ServicePath::SUFFIXES) . ')(?:/|\z)~', $uri) === 1
             || preg_match(
                 '~\A[a-z0-9.+-]+/[a-z0-9.+-]+(?:; (?:charset=[a-z0-9-]+|profile="https://[a-zA-Z0-9./_-]+"))?\z~',
                 $mediaType,

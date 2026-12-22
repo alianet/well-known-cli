@@ -12,21 +12,15 @@ use Alianet\WellKnown\Http\Rd;
 /** @internal */
 final class CoapOnly
 {
-    private const array SERVICES = [
-        'coap-eap' => [CoapEap::class, 'CoAP-EAP'],
-        'dots' => [Dots::class, 'DOTS'],
-        'edhoc' => [Edhoc::class, 'EDHOC'],
-        'rd' => [Rd::class, 'CoRE simple registration'],
+    private const array NOTICES = [
+        'coap-eap' => CoapEap::NOTICE,
+        'dots' => Dots::NOTICE,
+        'edhoc' => Edhoc::NOTICE,
+        'rd' => Rd::NOTICE,
     ];
 
     public static function notice(string $id): ?string
     {
-        if (!isset(self::SERVICES[$id])) {
-            return null;
-        }
-        [$service, $name] = self::SERVICES[$id];
-
-        // Older Core releases can reserve a suffix without describing the protocol.
-        return class_exists($service) ? $service::NOTICE : $name . ' cannot use an HTTP proxy.';
+        return self::NOTICES[$id] ?? null;
     }
 }
