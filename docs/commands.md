@@ -96,6 +96,7 @@ operator file maps reserved suffixes to fixed upstream origins, for example
 namespaces are proxied. The CLI makes no upstream connection.
 For [HOBA](standards/hoba.md), proxy only register, logout and getchal to a trusted HTTPS backend.
 For [WebRTC IdP proxy](standards/idp-proxy.md), set an HTTPS upstream and an optional list of protocols.
+For [Looking Glass](standards/looking-glass.md), set the HTTPS origin of a trusted v1 application.
 For [genid](standards/genid.md), only a single canonical identifier segment is proxied.
 
 Use a trusted destination. Paths, userinfo, variables, query strings, fragments

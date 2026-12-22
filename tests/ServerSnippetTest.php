@@ -115,11 +115,11 @@ final class ServerSnippetTest extends TestCase
         $snippet = new ServerSnippet(services: $services);
         foreach (['nginx', 'apache'] as $server) {
             $output = $snippet->render($server, $plan);
-            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap', 'coap-eap', 'cyclic-trigger', 'dots', 'edhoc', 'est', 'genid', 'hoba', 'idp-proxy'])), $output);
+            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap', 'coap-eap', 'cyclic-trigger', 'dots', 'edhoc', 'est', 'genid', 'hoba', 'idp-proxy', 'looking-glass'])), $output);
             self::assertStringNotContainsString('coap-eap', $output);
             self::assertStringNotContainsString('/dots', $output);
             self::assertStringNotContainsString('/edhoc', $output);
-            self::assertSame(46, substr_count($output, 'https://backend.example'));
+            self::assertSame(56, substr_count($output, 'https://backend.example'));
         }
     }
 

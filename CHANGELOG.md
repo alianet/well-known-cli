@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe, validate and proxy Looking Glass v1 command paths.
+
 - Validate and proxy configured WebRTC IdP protocol paths.
 
 - Describe, validate and proxy the three HOBA POST operations.

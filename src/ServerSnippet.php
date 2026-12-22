@@ -22,6 +22,7 @@ use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\Hoba;
 use Alianet\WellKnown\Http\IdpProxy;
+use Alianet\WellKnown\Http\LookingGlass;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -30,7 +31,7 @@ use InvalidArgumentException;
 
 final class ServerSnippet
 {
-    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class];
+    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class];
     private const string UNSAFE_SEGMENT
         = '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$)';
 
@@ -208,13 +209,13 @@ final class ServerSnippet
     }
 
     /**
-     * @param class-string<Brski|Hoba> $service
+     * @param class-string<Brski|Hoba|LookingGlass> $service
      * @return list<array{ServicePath, Origin}>
      */
     private function operationProxies(string $origin, mixed $target, string $service): array
     {
         if (!class_exists($service)) {
-            throw new InvalidArgumentException(($service === Hoba::class ? 'HOBA' : 'BRSKI') . ' delegation requires compatible Core.');
+            throw new InvalidArgumentException(strtoupper((string) array_search($service, self::OPERATION_SERVICES, true)) . ' delegation requires compatible Core.');
         }
         $upstream = self::upstream($target, $origin);
         $this->checkTransport($origin, $upstream, $service);
@@ -222,7 +223,7 @@ final class ServerSnippet
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $service::paths());
     }
 
-    /** @param class-string<Est|Brski|Hoba|IdpProxy> $service */
+    /** @param class-string<Est|Brski|Hoba|LookingGlass|IdpProxy> $service */
     private function checkTransport(string $origin, Origin $upstream, string $service): void
     {
         foreach ([Origin::fromString($origin), $upstream] as $host) {
@@ -353,18 +354,14 @@ final class ServerSnippet
             APACHE;
     }
 
-    private static function proxy(string $server, ServicePath $path, Origin $upstream, string $origin): string
+    /** @return array{string, string, string} */
+    private static function proxyPatterns(ServicePath $path, string $prefix): array
     {
-        if ($path->suffix === 'coap') {
-            return self::webSocket($server, $path, $upstream, $origin);
-        }
-        $address = $upstream->canonical();
-        $prefix = '/\.well-known/' . $path->suffix;
         $pattern = '^' . $prefix . '(?:/|$)';
         $canonical = $prefix . '(?:/(?!\.(?:/|[? ]|$))(?![^/? ]*\.\.)[A-Za-z0-9._~-]+)*';
         $match = '^(/\.well-known/' . $path->suffix . '(?:/[A-Za-z0-9._~-]+)*)$';
-        if ($path->suffix === 'genid') {
-            $canonical = $prefix . '/' . Genid::ID_PATTERN;
+        if ($path->suffix === 'genid' || $path->suffix === 'looking-glass') {
+            $canonical = $path->suffix === 'genid' ? $prefix . '/' . Genid::ID_PATTERN : $prefix . '/' . LookingGlass::commandPattern($path);
             $pattern = '^' . $canonical . '$';
             $match = '^(' . $canonical . ')$';
         } elseif (self::exact($path)) {
@@ -372,6 +369,18 @@ final class ServerSnippet
             $pattern = '^' . $canonical . '$';
             $match = '^(' . $canonical . ')$';
         }
+
+        return [$canonical, $pattern, $match];
+    }
+
+    private static function proxy(string $server, ServicePath $path, Origin $upstream, string $origin): string
+    {
+        if ($path->suffix === 'coap') {
+            return self::webSocket($server, $path, $upstream, $origin);
+        }
+        $address = $upstream->canonical();
+        $prefix = '/\.well-known/' . $path->suffix;
+        [$canonical, $pattern, $match] = self::proxyPatterns($path, $prefix);
         $opening = '{';
         if (class_exists(AcmeChallenge::class) && $path->suffix === AcmeChallenge::ID) {
             $canonical = $prefix . '/' . AcmeChallenge::TOKEN_PATTERN;
