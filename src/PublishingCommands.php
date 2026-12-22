@@ -14,6 +14,7 @@ use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
+use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
@@ -252,6 +253,9 @@ final class PublishingCommands
     private function render(Configuration $configuration, InputInterface $input, OutputInterface $output): int
     {
         $id = $input->getArgument('id');
+        if ($id === 'dots' && class_exists(Dots::class)) {
+            throw new InvalidArgumentException(Dots::NOTICE);
+        }
         if ($id === 'coap-eap' && class_exists(CoapEap::class)) {
             throw new InvalidArgumentException(CoapEap::NOTICE);
         }

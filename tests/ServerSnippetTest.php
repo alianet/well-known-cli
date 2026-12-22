@@ -110,14 +110,15 @@ final class ServerSnippetTest extends TestCase
     {
         $plan = PublicationPlan::fromConfiguration(Configuration::fromArray([]), 'https://example.com');
         self::assertCount(23, ServicePath::SUFFIXES);
-        $services = array_fill_keys(array_diff(ServicePath::SUFFIXES, ['coap-eap']), 'https://backend.example');
+        $services = array_fill_keys(array_diff(ServicePath::SUFFIXES, ['coap-eap', 'dots']), 'https://backend.example');
         $services['appspecific'] = ['com.example' => 'https://backend.example'];
         $snippet = new ServerSnippet(services: $services);
         foreach (['nginx', 'apache'] as $server) {
             $output = $snippet->render($server, $plan);
-            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap', 'coap-eap'])), $output);
+            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap', 'coap-eap', 'dots'])), $output);
             self::assertStringNotContainsString('coap-eap', $output);
-            self::assertSame(43, substr_count($output, 'https://backend.example'));
+            self::assertStringNotContainsString('/dots', $output);
+            self::assertSame(42, substr_count($output, 'https://backend.example'));
         }
     }
 

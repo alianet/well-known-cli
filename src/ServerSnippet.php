@@ -15,6 +15,7 @@ use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
+use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -118,6 +119,9 @@ final class ServerSnippet
     {
         if (!class_exists(ServicePath::class)) {
             throw new InvalidArgumentException('Expected a supported service suffix.');
+        }
+        if ($suffix === 'dots') {
+            throw new InvalidArgumentException(class_exists(Dots::class) ? Dots::NOTICE : 'DOTS cannot use an HTTP proxy.');
         }
         if ($suffix === 'coap-eap') {
             throw new InvalidArgumentException(class_exists(CoapEap::class) ? CoapEap::NOTICE : 'CoAP-EAP cannot use an HTTP proxy.');

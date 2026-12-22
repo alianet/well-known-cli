@@ -11,6 +11,7 @@ use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\CoapEap;
+use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -186,6 +187,9 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
+        if ($id === 'dots' && class_exists(Dots::class)) {
+            return Dots::NOTICE;
+        }
         if ($id === 'coap-eap' && class_exists(CoapEap::class)) {
             return CoapEap::NOTICE;
         }
