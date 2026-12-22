@@ -49,6 +49,17 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tor-relay/ed25519-master-pubkey.txt', $value . "\n", 'text/plain; charset=utf-8', ['publicKeys' => [$value]]);
     }
 
+    public function testInspectTrafficAdvice(): void
+    {
+        $this->checkFileBytes(
+            'traffic-advice',
+            '[{"user_agent":"*","disallow":true}]' . "\n",
+            'application/trafficadvice+json',
+            ['entries' => [['user_agent' => '*', 'disallow' => true]]],
+            'public, max-age=1800',
+        );
+    }
+
     public function testInspectTerraform(): void
     {
         $this->checkFileBytes(

@@ -57,6 +57,7 @@ $endpoints = [
     'mud' => ['enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{}'],
     'tor-relay/rsa-fingerprint.txt' => ['enabled' => true, 'fingerprints' => ['A234567890123456789012345678901234567ABC']],
     'tor-relay/ed25519-master-pubkey.txt' => ['enabled' => true, 'publicKeys' => ['yp0fwtp4aa/VMyZJGz8vN7Km3zYet1YBZwqZEk1CwHI']],
+    'traffic-advice' => ['enabled' => true, 'entries' => [['user_agent' => 'prefetch-proxy', 'fraction' => 0.5]]],
     'terraform.json' => ['enabled' => true, 'services' => ['modules.v1' => '../Modules/v1/']],
     'ic-domains' => ['enabled' => true, 'domains' => ['app.example.com', 'www.example.com']],
     'csvm' => ['enabled' => true, 'templates' => ['{+url}-metadata.json', 'csv-metadata.json']],
@@ -578,7 +579,7 @@ def request(method, path):
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
                  'tor-relay/rsa-fingerprint.txt',
                  'tor-relay/ed25519-master-pubkey.txt',
-                 'terraform.json', 'ic-domains', 'csvm', 'repute-template', 'probing.txt', 'trust.txt', 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
+                 'traffic-advice', 'terraform.json', 'ic-domains', 'csvm', 'repute-template', 'probing.txt', 'trust.txt', 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

@@ -132,6 +132,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/rd` | CoRE Resource Directory simple registration over CoAP. | L0 | C0 | Describe only | — | [Guide](docs/standards/rd.md) |
 | `/.well-known/terraform.json` | Terraform remote service discovery and login metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/terraform.json.md) |
 | `/.well-known/thread` | External Thread service. The format is not validated. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/thread.md) |
+| `/.well-known/traffic-advice` | Traffic advice for prefetch proxies and other agents. | L2 | C0 | Static | Fields | [Guide](docs/standards/traffic-advice.md) |
 
 ### Open source and funding
 
@@ -234,7 +235,7 @@ profiles to opt in to a distinct set of disabled entries.
 | --- | --- |
 | `identity` | `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
 | `matrix` | `matrix/client`, `matrix/server` |
-| `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm`, `ic-domains`, `terraform.json` |
+| `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm`, `ic-domains`, `terraform.json`, `traffic-advice` |
 | `redirects` | `caldav`, `carddav`, `change-password` |
 
 ## Configuration adapter
