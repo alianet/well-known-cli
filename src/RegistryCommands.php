@@ -211,6 +211,10 @@ final class RegistryCommands
         if ($id === 'cyclic-trigger') {
             return 'Proxy POST {} (application/json) to an application provider via server-config --services. Check fault even on HTTP 200.';
         }
+        if ($id === 'idp-proxy') {
+            return 'Proxy WebRTC GET/HEAD via server-config --services to an HTTPS application provider. '
+                . 'Use upstream and protocols (default only if omitted). Serve trusted text/javascript without request interpolation.';
+        }
         if ($id === 'hoba') {
             return 'Proxy HOBA POST register, logout and getchal via server-config --services to an HTTPS application provider. '
                 . 'Registration uses application/x-www-form-urlencoded with pub. Never cache challenges.';

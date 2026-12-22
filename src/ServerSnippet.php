@@ -21,6 +21,7 @@ use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\Hoba;
+use Alianet\WellKnown\Http\IdpProxy;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -99,8 +100,8 @@ final class ServerSnippet
                 $proxies[] = self::coapProxy($origin, $target);
                 continue;
             }
-            if ($suffix === 'est') {
-                array_push($proxies, ...$this->estProxies($origin, $target));
+            if ($suffix === 'est' || $suffix === 'idp-proxy') {
+                array_push($proxies, ...$this->configuredProxies($origin, $target, $suffix));
                 continue;
             }
             if ($suffix === 'cmp') {
@@ -171,18 +172,21 @@ final class ServerSnippet
     }
 
     /** @return list<array{ServicePath, Origin}> */
-    private function estProxies(string $origin, mixed $target): array
+    private function configuredProxies(string $origin, mixed $target, string $suffix): array
     {
-        if (!class_exists(Est::class)) {
-            throw new InvalidArgumentException('EST delegation requires compatible Core.');
+        [$service, $key, $name] = $suffix === 'est'
+            ? [Est::class, 'labels', 'EST']
+            : [IdpProxy::class, 'protocols', 'IdP proxy'];
+        if (!class_exists($service)) {
+            throw new InvalidArgumentException($name . ' delegation requires compatible Core.');
         }
         $settings = \is_array($target) ? $target : ['upstream' => $target];
-        if (array_diff(array_keys($settings), ['upstream', 'labels']) !== []) {
-            throw new InvalidArgumentException('Unexpected EST service option.');
+        if (array_diff(array_keys($settings), ['upstream', $key]) !== []) {
+            throw new InvalidArgumentException('Unexpected ' . $name . ' service option.');
         }
         $upstream = self::upstream($settings['upstream'] ?? null, $origin);
-        $this->checkTransport($origin, $upstream, Est::class);
-        $paths = Est::paths(\array_key_exists('labels', $settings) ? $settings['labels'] : []);
+        $this->checkTransport($origin, $upstream, $service);
+        $paths = \array_key_exists($key, $settings) ? $service::paths($settings[$key]) : $service::paths();
 
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $paths);
     }
@@ -218,7 +222,7 @@ final class ServerSnippet
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $service::paths());
     }
 
-    /** @param class-string<Est|Brski|Hoba> $service */
+    /** @param class-string<Est|Brski|Hoba|IdpProxy> $service */
     private function checkTransport(string $origin, Origin $upstream, string $service): void
     {
         foreach ([Origin::fromString($origin), $upstream] as $host) {

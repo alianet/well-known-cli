@@ -95,6 +95,7 @@ operator file maps reserved suffixes to fixed upstream origins, for example
 `{"est":"https://backend:8443"}` on an isolated local network. Only configured
 namespaces are proxied. The CLI makes no upstream connection.
 For [HOBA](standards/hoba.md), proxy only register, logout and getchal to a trusted HTTPS backend.
+For [WebRTC IdP proxy](standards/idp-proxy.md), set an HTTPS upstream and an optional list of protocols.
 For [genid](standards/genid.md), only a single canonical identifier segment is proxied.
 
 Use a trusted destination. Paths, userinfo, variables, query strings, fragments

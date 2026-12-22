@@ -33,6 +33,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/est',
             '/public/.well-known/genid',
             '/public/.well-known/hoba',
+            '/public/.well-known/idp-proxy',
             '/public/.well-known/brski',
             '/public/.well-known/cmp',
             '/public/.well-known/cyclic-trigger',
@@ -235,6 +236,7 @@ final class PublishingCommandsTest extends TestCase
         file_put_contents($public . '/est', 'external');
         file_put_contents($public . '/genid', 'external');
         file_put_contents($public . '/hoba', 'external');
+        file_put_contents($public . '/idp-proxy', 'external');
         file_put_contents($public . '/brski', 'external');
         file_put_contents($public . '/cmp', 'external');
         file_put_contents($public . '/cyclic-trigger', 'external');
@@ -273,6 +275,7 @@ final class PublishingCommandsTest extends TestCase
         self::assertSame('external', file_get_contents($public . '/est'));
         self::assertSame('external', file_get_contents($public . '/genid'));
         self::assertSame('external', file_get_contents($public . '/hoba'));
+        self::assertSame('external', file_get_contents($public . '/idp-proxy'));
         self::assertSame('external', file_get_contents($public . '/brski'));
         self::assertSame('external', file_get_contents($public . '/cmp'));
         self::assertSame('external', file_get_contents($public . '/cyclic-trigger'));

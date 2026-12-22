@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate and proxy configured WebRTC IdP protocol paths.
+
 - Describe, validate and proxy the three HOBA POST operations.
 
 - Describe, validate and proxy single-segment genid lookups.

@@ -195,6 +195,7 @@ final class WizardCommandsTest extends TestCase
             self::assertStringNotContainsString('/est', $tester->getDisplay());
             self::assertStringNotContainsString('/genid', $tester->getDisplay());
             self::assertStringNotContainsString('/hoba', $tester->getDisplay());
+            self::assertStringNotContainsString('/idp-proxy', $tester->getDisplay());
             self::assertStringNotContainsString('appspecific', $tester->getDisplay());
             self::assertStringNotContainsString('/dav', $tester->getDisplay());
         }
