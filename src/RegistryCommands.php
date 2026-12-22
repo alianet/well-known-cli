@@ -12,6 +12,7 @@ use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
+use Alianet\WellKnown\Http\Thread;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -198,6 +199,9 @@ final class RegistryCommands
         }
         if ($id === 'ashrae' && class_exists(Ashrae::class)) {
             return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
+        }
+        if ($id === 'thread' && class_exists(Thread::class)) {
+            return Thread::NOTICE . ' For HTTP only, delegate the exact path via server-config --services.';
         }
         return CoapOnly::notice($id) ?? self::providerRequirement($id);
     }

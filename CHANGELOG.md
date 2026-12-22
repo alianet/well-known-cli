@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe Thread and validate optional HTTP delegation for its exact path.
+
 - Describe CoRE Resource Directory simple registration and reject HTTP proxies for `rd`.
 
 - Describe, validate and proxy individual pki-validation filenames.

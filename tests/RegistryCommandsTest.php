@@ -555,6 +555,12 @@ final class RegistryCommandsTest extends TestCase
         }
     }
 
+    public function testThreadDelegation(): void
+    {
+        self::assertStringNotContainsString('thread', $this->runCli('init', '--full', '--format=json')[0]);
+        $this->checkLookupDelegation('thread', 'format is not validated', '');
+    }
+
     public function testAshraeDelegation(): void
     {
         $config = sys_get_temp_dir() . '/ashrae-' . bin2hex(random_bytes(6)) . '.json';
@@ -790,13 +796,16 @@ final class RegistryCommandsTest extends TestCase
             [, $message, $exit] = $this->runCli('validate', $host, ...$args);
             self::assertSame(0, $exit);
             self::assertStringContainsString('accepted', $message);
+            if ($id === 'thread') {
+                self::assertStringContainsString('format is not validated', $message);
+            }
             foreach (['strict' => $id === 'pki-validation' ? 2 : 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
                 self::assertSame($expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
             }
             foreach (['apache', 'nginx'] as $server) {
                 [$out, $error, $exit] = $this->runCli('server-config', $server, $host, ...$args);
                 self::assertSame(0, $exit, $error);
-                self::assertStringContainsString('/\.well-known/' . $id . '/' . $pattern . '$', $out);
+                self::assertStringContainsString('/\.well-known/' . $id . ($pattern === '' ? '' : '/' . $pattern) . '$', $out);
                 self::assertStringContainsString('https://backend:8080', $out);
             }
             self::assertSame(2, $this->runCli('render', $id, '--config=' . $config)[2]);

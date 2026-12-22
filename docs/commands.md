@@ -98,6 +98,7 @@ For [HOBA](standards/hoba.md), proxy only register, logout and getchal to a trus
 For [WebRTC IdP proxy](standards/idp-proxy.md), set an HTTPS upstream and an optional list of protocols.
 For [Looking Glass](standards/looking-glass.md), set the HTTPS origin of a trusted v1 application.
 For [CoRE simple registration](standards/rd.md), use `describe rd`. HTTP delegation is unavailable.
+For [Thread](standards/thread.md), delegate only the exact path for HTTP deployments. The format is not validated.
 For [genid](standards/genid.md), only a single canonical identifier segment is proxied.
 For [PKI validation](standards/pki-validation.md), delegate a single CA filename to an isolated backend.
 

@@ -16,6 +16,7 @@ use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Origin;
+use Alianet\WellKnown\Http\Thread;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
 use Alianet\WellKnown\StaticPublishing\Change;
@@ -159,11 +160,12 @@ final class PublishingCommands
             (new ServerSnippet(services: $services))->withProfile($profile)->validateServices(
                 $origin ?? throw new InvalidArgumentException('Service validation requires --origin.'),
             );
-            if (isset($services['coap'])) {
-                $errors->writeln(Coap::NOTICE);
-            }
-            if (isset($services['ashrae'])) {
-                $errors->writeln(Ashrae::NOTICE);
+            foreach (['coap' => Coap::class, 'thread' => Thread::class, 'ashrae' => Ashrae::class] as $id => $service) {
+                if (!isset($services[$id])) {
+                    continue;
+                }
+
+                $errors->writeln($service::NOTICE);
             }
             foreach (array_keys($services) as $id) {
                 $issue = ResourceCatalog::get($id)?->publicationOriginIssue(Origin::fromString($origin), $profile);

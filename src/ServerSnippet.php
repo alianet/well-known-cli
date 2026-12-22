@@ -27,6 +27,7 @@ use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\PkiValidation;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
+use Alianet\WellKnown\Http\Thread;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use InvalidArgumentException;
 
@@ -150,6 +151,13 @@ final class ServerSnippet
 
     private function servicePath(string $suffix, string $origin): ServicePath
     {
+        if ($suffix === 'thread') {
+            if (!class_exists(Thread::class)) {
+                throw new InvalidArgumentException('Thread delegation requires compatible Core.');
+            }
+
+            return Thread::path();
+        }
         if ($suffix === 'pki-validation') {
             if (!class_exists(PkiValidation::class)) {
                 throw new InvalidArgumentException('PKI validation requires compatible Core.');
@@ -288,7 +296,7 @@ final class ServerSnippet
 
     private static function exact(ServicePath $path): bool
     {
-        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap', 'mercure'], true);
+        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap', 'mercure', 'thread'], true);
     }
 
     /** @return list<array{ServicePath, Origin}> */
