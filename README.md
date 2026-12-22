@@ -66,6 +66,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/acme-challenge/{token}` | ACME HTTP-01 key authorization lookup. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/acme-challenge.md) |
 | `/.well-known/apple-developer-merchantid-domain-association` | Apple Pay Web Merchant Registration API proof. | L1 | C0 | Static | Fields | [Guide](docs/standards/apple-developer-merchantid-domain-association.md) |
 | `/.well-known/apple-developer-merchantid-domain-association.txt` | Apple Pay merchant portal proof. | L1 | C0 | Static | Fields | [Guide](docs/standards/apple-developer-merchantid-domain-association.txt.md) |
+| `/.well-known/appspecific/{name}` | Application files named by reverse DNS. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/appspecific.md) |
 | `/.well-known/microsoft-identity-association.json` | Microsoft Entra publisher domain association. | L2 | C0 | Static | Fields | [Guide](docs/standards/microsoft-identity-association.json.md) |
 
 ### Email and messaging

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe appspecific and validate and proxy individual reverse DNS file names.
+
 - Describe ACME HTTP-01 and validate service proxy targets with `validate --services`.
 
 - Forward explicit service namespaces with `server-config --services` and reserve all 23 service paths against static publication.

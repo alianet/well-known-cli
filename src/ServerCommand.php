@@ -71,7 +71,7 @@ final class ServerCommand extends Command
             $snippet = (new ServerSnippet(
                 PublicationChecks::redirects($configuration, $origin, $validationProfile),
                 self::services($input->getOption('services')),
-            ))->render(
+            ))->withProfile($validationProfile)->render(
                 $server,
                 $plan,
                 $input->getOption('legacy-security-redirect') === true,

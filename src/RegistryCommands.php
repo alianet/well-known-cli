@@ -182,6 +182,9 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
+        if ($id === 'appspecific') {
+            return 'Map each lowercase reverse DNS name to an application provider via server-config --services.';
+        }
         if ($id === 'acme-challenge') {
             return 'HTTP-01 requires an application provider or a delegated upstream via server-config --services.';
         }

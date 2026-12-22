@@ -78,9 +78,9 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
             self::assertNotEmpty($row['specificationReference']);
 
-            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge'], true)) {
+            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific'], true)) {
                 self::assertStringNotContainsString('"' . $id . '"', $template);
-                if (\in_array($id, ['webfinger', 'acme-challenge'], true)) {
+                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific'], true)) {
                     self::assertStringContainsString('application provider', $output);
                 }
 
@@ -95,6 +95,41 @@ final class RegistryCommandsTest extends TestCase
             }
 
             self::assertStringContainsString($resource->basePath, $list);
+        }
+    }
+
+    public function testAppSpecificDelegation(): void
+    {
+        $config = sys_get_temp_dir() . '/apps-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, '{"appspecific":{"com.example.json":"http://backend:8080","org.example":"https://other.example"}}');
+            $args = ['--config=' . $config, '--services=' . $services];
+            $host = '--origin=https://example.org';
+            self::assertStringContainsString('reverse DNS', $this->runCli('describe', 'appspecific')[0]);
+            self::assertSame(0, $this->runCli('validate', $host, ...$args)[2]);
+            self::assertSame(1, $this->runCli('validate', '--origin=http://localhost', '--validation-profile=testing', '--strict', ...$args)[2]);
+            foreach (['strict' => 2, 'development' => 0, 'testing' => 0] as $profile => $exit) {
+                self::assertSame($exit, $this->runCli('validate', '--origin=http://localhost', '--validation-profile=' . $profile, ...$args)[2]);
+            }
+            foreach (['apache', 'nginx'] as $server) {
+                [$out, $error, $exit] = $this->runCli('server-config', $server, $host, ...$args);
+                self::assertSame(0, $exit, $error);
+                self::assertStringContainsString('appspecific/com\.example\.json$', $out);
+                self::assertStringContainsString('appspecific/org\.example$', $out);
+                self::assertStringNotContainsString('appspecific(?:/', $out);
+                self::assertStringContainsString('http://backend:8080', $out);
+            }
+            self::assertSame(2, $this->runCli('render', 'appspecific', '--config=' . $config)[2]);
+            foreach (['http://backend', [], ['com.example' => 'https://example.org'], ['com.example' => 'http://backend', 'Com.example' => 'http://other'], ['a/b.c' => 'http://backend']] as $invalid) {
+                file_put_contents($services, json_encode(['appspecific' => $invalid], \JSON_THROW_ON_ERROR));
+                self::assertSame(2, $this->runCli('validate', $host, ...$args)[2]);
+                self::assertSame(2, $this->runCli('server-config', 'nginx', $host, ...$args)[2]);
+            }
+        } finally {
+            unlink($config);
+            unlink($services);
         }
     }
 

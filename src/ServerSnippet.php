@@ -6,7 +6,10 @@ namespace Alianet\WellKnownCli;
 
 use Alianet\WellKnown\Configuration\RedirectRoute;
 use Alianet\WellKnown\Document\RenderedDocument;
+use Alianet\WellKnown\Document\Severity;
+use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AcmeChallenge;
+use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -15,11 +18,24 @@ use InvalidArgumentException;
 
 final class ServerSnippet
 {
+    private const string UNSAFE_SEGMENT
+        = '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$)';
+
+    private ValidationProfile $profile = ValidationProfile::Strict;
+
     /**
      * @param array<string, RedirectRoute> $redirects
      * @param array<string, mixed> $services
      */
     public function __construct(private readonly array $redirects = [], private readonly array $services = []) {}
+
+    public function withProfile(ValidationProfile $profile): self
+    {
+        $snippet = clone $this;
+        $snippet->profile = $profile;
+
+        return $snippet;
+    }
 
     public function render(string $server, PublicationPlan $plan, bool $legacySecurityRedirect = false): string
     {
@@ -28,7 +44,8 @@ final class ServerSnippet
             return "# No static endpoints are enabled.\n";
         }
 
-        $guard = self::protectedPath(array_keys($this->services));
+        $proxies = $this->proxies($plan->origin);
+        $guard = self::protectedPath($proxies);
         $blocks = [
             '# Include in the virtual host for ' . $plan->origin . '.',
             $server === 'apache'
@@ -36,8 +53,8 @@ final class ServerSnippet
                 : "location ~ \"" . $guard . "\" {\n    return 403;\n}",
         ];
 
-        foreach ($this->services as $suffix => $target) {
-            $blocks[] = self::proxy($server, new ServicePath($suffix), $target, $plan->origin);
+        foreach ($proxies as [$path, $target]) {
+            $blocks[] = self::proxy($server, $path, $target);
         }
 
         foreach ($plan->files as $path => $file) {
@@ -57,13 +74,46 @@ final class ServerSnippet
 
     public function validateServices(string $origin): void
     {
+        $this->proxies($origin);
+    }
+
+    /** @return list<array{ServicePath, Origin}> */
+    private function proxies(string $origin): array
+    {
+        $proxies = [];
         foreach ($this->services as $suffix => $target) {
             if (!class_exists(ServicePath::class)) {
                 throw new InvalidArgumentException('Expected a supported service suffix.');
             }
-            new ServicePath($suffix);
-            self::upstream($target, $origin);
+            if ($suffix !== 'appspecific') {
+                $proxies[] = [new ServicePath($suffix), self::upstream($target, $origin)];
+                continue;
+            }
+            array_push($proxies, ...$this->applicationProxies($origin, $target));
         }
+
+        return $proxies;
+    }
+
+    /** @return list<array{ServicePath, Origin}> */
+    private function applicationProxies(string $origin, mixed $target): array
+    {
+        $proxies = [];
+        if (!class_exists(AppSpecific::class) || !\is_array($target) || $target === []) {
+            throw new InvalidArgumentException('Expected an appspecific name to upstream map and compatible Core.');
+        }
+        $issue = AppSpecific::originIssue(Origin::fromString($origin), $this->profile);
+        if ($issue?->severity === Severity::Error) {
+            throw new InvalidArgumentException($issue->message);
+        }
+        foreach ($target as $name => $address) {
+            if (!\is_string($name)) {
+                throw new InvalidArgumentException('Expected an application file name.');
+            }
+            $proxies[] = [AppSpecific::path($name), self::upstream($address, $origin)];
+        }
+
+        return $proxies;
     }
 
     /** @return list<string> */
@@ -73,15 +123,24 @@ final class ServerSnippet
         return class_exists(ServicePath::class) ? ServicePath::SUFFIXES : ['acme-challenge', 'pki-validation'];
     }
 
-    /** @param list<string> $proxied */
-    private static function protectedPath(array $proxied = []): string
+    /** @param list<array{ServicePath, Origin}> $proxies */
+    private static function protectedPath(array $proxies = []): string
     {
         // Preserve external challenge handlers. Only exempt additional paths owned by a proxy.
+        $proxied = [];
+        $exact = '';
+        foreach ($proxies as [$path]) {
+            if ($path->segments === []) {
+                $proxied[] = $path->suffix;
+            } elseif (preg_match('~^' . self::UNSAFE_SEGMENT . '~D', basename($path->template)) === 1) {
+                $exact .= '(?!' . str_replace('.', '\\.', $path->template) . '$)';
+            }
+        }
         $delegated = array_intersect(self::reservedSuffixes(), ['acme-challenge', 'pki-validation', ...$proxied]);
 
-        return '^/\.well-known(?:/?$|/'
+        return '^' . $exact . '/\.well-known(?:/?$|/'
             . '(?!(?:' . implode('|', $delegated) . ')(?:/|$))(?:[^/]+/)*'
-            . '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$))';
+            . self::UNSAFE_SEGMENT . ')';
     }
 
     private static function upstream(mixed $target, string $origin): Origin
@@ -94,13 +153,18 @@ final class ServerSnippet
         return $upstream;
     }
 
-    private static function proxy(string $server, ServicePath $path, mixed $target, string $origin): string
+    private static function proxy(string $server, ServicePath $path, Origin $upstream): string
     {
-        $upstream = self::upstream($target, $origin);
         $address = $upstream->canonical();
         $prefix = '/\.well-known/' . $path->suffix;
         $pattern = '^' . $prefix . '(?:/|$)';
         $canonical = $prefix . '(?:/(?!\.(?:/|[? ]|$))(?![^/? ]*\.\.)[A-Za-z0-9._~-]+)*';
+        $match = '^(/\.well-known/' . $path->suffix . '(?:/[A-Za-z0-9._~-]+)*)$';
+        if ($path->segments !== []) {
+            $canonical = str_replace('.', '\\.', $path->template);
+            $pattern = '^' . $canonical . '$';
+            $match = '^(' . $canonical . ')$';
+        }
         $opening = '{';
         if (class_exists(AcmeChallenge::class) && $path->suffix === AcmeChallenge::ID) {
             $canonical = $prefix . '/' . AcmeChallenge::TOKEN_PATTERN;
@@ -121,7 +185,6 @@ final class ServerSnippet
         }
 
         $tls = $upstream->scheme === 'https' ? "SSLProxyEngine On\nSSLProxyVerify require\nSSLProxyCheckPeerName On\n" : '';
-        $match = '^(/\.well-known/' . $path->suffix . '(?:/[A-Za-z0-9._~-]+)*)$';
 
         return <<<APACHE
             RewriteEngine On

@@ -26,6 +26,7 @@ final class PublishingCommandsTest extends TestCase
     {
         $files = [
             '/public/.well-known/acme-challenge/token',
+            '/public/.well-known/appspecific/com.example',
             '/public/.well-known/gpc.json',
             '/public/.well-known/security.txt',
             '/state/manifest.json',
@@ -40,7 +41,7 @@ final class PublishingCommandsTest extends TestCase
             unlink($this->root . $file);
         }
 
-        foreach (['/public/.well-known/acme-challenge', '/public/.well-known', '/public', '/state', ''] as $directory) {
+        foreach (['/public/.well-known/appspecific', '/public/.well-known/acme-challenge', '/public/.well-known', '/public', '/state', ''] as $directory) {
             if (!is_dir($this->root . $directory)) {
                 continue;
             }
@@ -214,6 +215,8 @@ final class PublishingCommandsTest extends TestCase
         $public = $this->root . '/public/.well-known';
         $manifest = $this->root . '/state/manifest.json';
         self::assertTrue(mkdir($public . '/acme-challenge'));
+        self::assertTrue(mkdir($public . '/appspecific'));
+        file_put_contents($public . '/appspecific/com.example', 'owned');
         file_put_contents($public . '/acme-challenge/token', 'external');
         $this->configure(['gpc.json' => $gpc]);
         $before = file_get_contents($manifest);
@@ -234,12 +237,14 @@ final class PublishingCommandsTest extends TestCase
         self::assertSame('modified', file_get_contents($public . '/security.txt'));
         self::assertSame($before, file_get_contents($manifest));
         self::assertSame('external', file_get_contents($public . '/acme-challenge/token'));
+        self::assertSame('owned', file_get_contents($public . '/appspecific/com.example'));
 
         file_put_contents($public . '/security.txt', $securityBody);
         self::assertSame(["remove .well-known/security.txt\n", '', 0], $this->publish('clean'));
         self::assertFileDoesNotExist($public . '/security.txt');
         self::assertFileExists($public . '/gpc.json');
         self::assertSame('external', file_get_contents($public . '/acme-challenge/token'));
+        self::assertSame('owned', file_get_contents($public . '/appspecific/com.example'));
     }
 
     public function testInvalidDocumentsAndUnsupportedForceFailWithoutPublishing(): void

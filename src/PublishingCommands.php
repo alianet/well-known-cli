@@ -10,6 +10,7 @@ use Alianet\WellKnown\Document\InvalidDocument;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Document\ValidationIssue;
 use Alianet\WellKnown\Document\ValidationProfile;
+use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
@@ -148,14 +149,18 @@ final class PublishingCommands
     {
         $profile = self::validationProfile($input);
         $origin = self::validationOrigin($input);
+        $issue = null;
         if ($input->getOption('services') !== null) {
             $services = ServerCommand::services($input->getOption('services'));
-            (new ServerSnippet(services: $services))->validateServices(
+            (new ServerSnippet(services: $services))->withProfile($profile)->validateServices(
                 $origin ?? throw new InvalidArgumentException('Service validation requires --origin.'),
             );
+            if (isset($services['appspecific'])) {
+                $issue = AppSpecific::originIssue(Origin::fromString($origin), $profile);
+            }
         }
         $mode = self::assessmentMode($input);
-        return self::assess($configuration, $input, $errors, $profile, $origin, $mode);
+        return self::assess($configuration, $input, $errors, $profile, $origin, $mode, $issue);
     }
 
     private static function assess(
@@ -165,9 +170,14 @@ final class PublishingCommands
         ValidationProfile $profile,
         ?string $origin,
         string $mode,
+        ?ValidationIssue $serviceWarning,
     ): int {
-        $documentValid = $accepted = $strictChecksPassed = true;
-        $warnings = false;
+        $documentValid = $accepted = true;
+        $strictChecksPassed = $serviceWarning === null;
+        $warnings = !$strictChecksPassed;
+        if ($serviceWarning !== null) {
+            self::writeIssue($errors, 'appspecific', $serviceWarning);
+        }
         $results = PublicationChecks::assessments($configuration, $origin, PublicationMode::from($mode), $profile);
         foreach ($results as $id => $result) {
             foreach ($result->issues as $issue) {
