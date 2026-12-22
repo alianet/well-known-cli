@@ -743,7 +743,7 @@ final class RegistryCommandsTest extends TestCase
         [$profile, $errors, $status] = $this->runCli('profile', 'security', '--format=json');
         self::assertSame(0, $status, $errors);
         self::assertSame(
-            ['endpoints' => ['security.txt' => ['enabled' => false]]],
+            ['endpoints' => ['security.txt' => ['enabled' => false], 'http-opportunistic' => ['enabled' => false]]],
             json_decode($profile, true, flags: \JSON_THROW_ON_ERROR),
         );
         self::assertSame([$profile, '', 0], $this->runCli('init', '--profile=security', '--format=json'));

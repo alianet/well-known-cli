@@ -36,6 +36,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/ni',
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
+            '/public/.well-known/http-opportunistic',
             '/public/.well-known/idp-proxy',
             '/public/.well-known/looking-glass',
             '/public/.well-known/masque',
@@ -67,6 +68,40 @@ final class PublishingCommandsTest extends TestCase
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testHttpOpportunistic(): void
+    {
+        $id = 'http-opportunistic';
+        $origin = 'http://example.com';
+        $path = $this->configure([$id => ['enabled' => true, 'origins' => [$origin]]]);
+        $config = '--config=' . $path;
+        $host = '--origin=' . $origin;
+        self::assertStringContainsString('obsoleted', $this->runCli('describe', $id)[0]);
+        foreach (['strict', 'development', 'testing'] as $profile) {
+            [$output, $errors, $code] = $this->runCli('validate', $config, $host, '--validation-profile=' . $profile);
+            self::assertSame(0, $code, $errors);
+            self::assertStringContainsString('deprecated_registration', $output . $errors);
+        }
+        self::assertSame(1, $this->runCli('validate', $config, $host, '--strict')[2]);
+        self::assertSame(1, $this->runCli('validate', $config, '--origin=http://other.example')[2]);
+        [$body, $errors, $code] = $this->runCli('render', $id, $config);
+        self::assertSame(0, $code, $errors);
+        self::assertSame("[\"http://example.com\"]\n", $body);
+        $output = $this->root . '/public';
+        self::assertSame(0, $this->runCli('generate', $config, $host, '--output=' . $output, '--state-dir=' . $this->root . '/state')[2]);
+        self::assertSame($body, file_get_contents($output . '/.well-known/' . $id));
+        foreach (['apache', 'nginx'] as $server) {
+            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
+            self::assertSame(0, $code, $errors);
+            $uri = '/.well-known/' . $id;
+            self::assertStringContainsString($server === 'apache' ? preg_quote($uri) : $uri, $snippet);
+            self::assertStringContainsString('application/json', $snippet);
+            self::assertStringContainsString('max-age=300', $snippet);
+        }
+        [, $errors, $code] = $this->runCli('inspect', $origin, $config, '--configured-only');
+        self::assertSame(2, $code);
+        self::assertStringContainsString('HTTPS inspection cannot verify http-opportunistic', $errors);
     }
 
     public function testValidateReportsCoreWarningsAndStrictFails(): void

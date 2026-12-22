@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support http-opportunistic in the security profile and static publishing commands.
+
 - Describe Thread and validate optional HTTP delegation for its exact path.
 
 - Describe CoRE Resource Directory simple registration and reject HTTP proxies for `rd`.

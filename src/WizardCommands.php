@@ -138,6 +138,10 @@ final readonly class WizardCommands
         }
 
         $configuration = Configuration::fromArray($this->load($input->getOption('config')));
+        if (isset($configuration->documents['http-opportunistic'])) {
+            throw new InvalidArgumentException('HTTPS inspection cannot verify http-opportunistic over an HTTP alternative service.');
+        }
+
         $plan = PublicationPlan::fromConfiguration($configuration, $origin);
         $redirects = PublicationChecks::redirects($configuration, $origin);
         $optionalPaths = self::optionalPaths($input, $configuration);
