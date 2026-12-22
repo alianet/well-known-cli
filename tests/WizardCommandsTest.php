@@ -37,6 +37,18 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
+    public function testInspectReputeTemplate(): void
+    {
+        $line = 'https://{service}/{application}/{subject}{?assertion}';
+        $this->checkFileBytes(
+            'repute-template',
+            $line,
+            'text/plain; charset=utf-8',
+            ['templates' => [$line]],
+            'public, max-age=86400',
+        );
+    }
+
     public function testInspectProbingTxt(): void
     {
         $this->checkFileBytes(
@@ -271,6 +283,7 @@ final class WizardCommandsTest extends TestCase
         string $body,
         string $type = 'application/json',
         ?array $fields = null,
+        string $cache = 'no-store',
     ): void {
         $fields ??= ['content' => $body, ...($type === 'text/plain' ? [] : ['mediaType' => $type])];
         file_put_contents($this->path, json_encode(['endpoints' => [$id => [
@@ -279,7 +292,7 @@ final class WizardCommandsTest extends TestCase
         foreach ([$body, $body . ' '] as $code => $bytes) {
             $tester = $this->tester(new Inspector(
                 static fn(): array => ['93.184.216.34'],
-                static fn(): Response => new Response(200, ['content-type' => [$type], 'cache-control' => ['no-store']], $bytes),
+                static fn(): Response => new Response(200, ['content-type' => [$type], 'cache-control' => [$cache]], $bytes),
             ));
             self::assertSame($code, $tester->run([
                 'command' => 'inspect', 'origin' => 'https://example.com', '--config' => $this->path,
