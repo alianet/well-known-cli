@@ -32,7 +32,8 @@ final class PublishingCommands
     public function register(Application $application): void
     {
         $application->addCommands([
-            $this->withValidationProfile($this->command('validate', 'Validate enabled documents and redirects.'))
+            $this->withValidationProfile($this->command('validate', 'Validate enabled documents, redirects and service targets.'))
+                ->addOption('services', null, InputOption::VALUE_REQUIRED, 'File mapping service suffixes to upstream origins.')
                 ->addOption('origin', null, InputOption::VALUE_REQUIRED, 'Configured public origin to assess.')
                 ->addOption('mode', null, InputOption::VALUE_REQUIRED, 'Assess static or dynamic publication.', 'static')
                 ->addOption('strict', null, InputOption::VALUE_NONE, 'Fail on validation warnings.'),
@@ -147,6 +148,12 @@ final class PublishingCommands
     {
         $profile = self::validationProfile($input);
         $origin = self::validationOrigin($input);
+        if ($input->getOption('services') !== null) {
+            $services = ServerCommand::services($input->getOption('services'));
+            (new ServerSnippet(services: $services))->validateServices(
+                $origin ?? throw new InvalidArgumentException('Service validation requires --origin.'),
+            );
+        }
         $mode = self::assessmentMode($input);
         return self::assess($configuration, $input, $errors, $profile, $origin, $mode);
     }

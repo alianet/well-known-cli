@@ -37,6 +37,19 @@ final class ServerCommand extends Command
             ->addOption('legacy-security-redirect', null, InputOption::VALUE_NONE, 'Redirect /security.txt.');
     }
 
+    /** @return array<string, mixed> */
+    public static function services(mixed $file): array
+    {
+        if ($file === null) {
+            return [];
+        }
+        if (!\is_string($file)) {
+            throw new InvalidArgumentException('Expected a services file.');
+        }
+
+        return (new ConfigurationLoader())->load($file);
+    }
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
@@ -73,18 +86,5 @@ final class ServerCommand extends Command
         $output->write($snippet, false, OutputInterface::OUTPUT_RAW);
 
         return ExitCode::Success->value;
-    }
-
-    /** @return array<string, mixed> */
-    private static function services(mixed $file): array
-    {
-        if ($file === null) {
-            return [];
-        }
-        if (!\is_string($file)) {
-            throw new InvalidArgumentException('Expected a services file.');
-        }
-
-        return (new ConfigurationLoader())->load($file);
     }
 }

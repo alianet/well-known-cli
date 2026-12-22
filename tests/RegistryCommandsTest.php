@@ -78,9 +78,9 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
             self::assertNotEmpty($row['specificationReference']);
 
-            if ($resource->publicationModes() === [] || $id === 'webfinger') {
+            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge'], true)) {
                 self::assertStringNotContainsString('"' . $id . '"', $template);
-                if ($id === 'webfinger') {
+                if (\in_array($id, ['webfinger', 'acme-challenge'], true)) {
                     self::assertStringContainsString('application provider', $output);
                 }
 
@@ -95,6 +95,37 @@ final class RegistryCommandsTest extends TestCase
             }
 
             self::assertStringContainsString($resource->basePath, $list);
+        }
+    }
+
+    public function testAcmeDelegation(): void
+    {
+        $config = sys_get_temp_dir() . '/acme-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, '{"acme-challenge":"http://backend:8080"}');
+            $args = ['--config=' . $config, '--origin=http://example.org', '--services=' . $services];
+            foreach (['strict', 'development', 'testing'] as $profile) {
+                self::assertSame(0, $this->runCli('validate', '--validation-profile=' . $profile, ...$args)[2]);
+            }
+            foreach (['apache', 'nginx'] as $server) {
+                [$out, $error, $exit] = $this->runCli('server-config', $server, ...$args);
+                self::assertSame(0, $exit, $error);
+                self::assertStringContainsString('acme-challenge/[A-Za-z0-9_-]{22,255}', $out);
+                self::assertStringContainsString('http://backend:8080', $out);
+                self::assertSame($server === 'nginx', str_contains($out, "{\n    access_log off;"));
+            }
+            self::assertSame(2, $this->runCli('render', 'acme-challenge', '--config=' . $config)[2]);
+            file_put_contents($services, '{"acme-challenge":"http://example.org:80"}');
+            self::assertSame(2, $this->runCli('validate', ...$args)[2]);
+            file_put_contents($services, '{"acme-challenge":"http://backend/private-token"}');
+            [$out, $error, $exit] = $this->runCli('validate', ...$args);
+            self::assertSame(2, $exit);
+            self::assertStringNotContainsString('private-token', $out . $error);
+        } finally {
+            unlink($config);
+            unlink($services);
         }
     }
 

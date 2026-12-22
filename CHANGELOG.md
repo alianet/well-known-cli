@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe ACME HTTP-01 and validate service proxy targets with `validate --services`.
+
 - Forward explicit service namespaces with `server-config --services` and reserve all 23 service paths against static publication.
 - Allow Core `^0.1.0 || ^0.2.0` and report IANA coverage in `registry:info`.
 - Check the guide index, shared guide text and README rows against installed Core during QA.

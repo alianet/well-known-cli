@@ -6,6 +6,7 @@ namespace Alianet\WellKnownCli;
 
 use Alianet\WellKnown\Configuration\RedirectRoute;
 use Alianet\WellKnown\Document\RenderedDocument;
+use Alianet\WellKnown\Http\AcmeChallenge;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -54,6 +55,17 @@ final class ServerSnippet
         return implode("\n\n", $blocks) . "\n";
     }
 
+    public function validateServices(string $origin): void
+    {
+        foreach ($this->services as $suffix => $target) {
+            if (!class_exists(ServicePath::class)) {
+                throw new InvalidArgumentException('Expected a supported service suffix.');
+            }
+            new ServicePath($suffix);
+            self::upstream($target, $origin);
+        }
+    }
+
     /** @return list<string> */
     private static function reservedSuffixes(): array
     {
@@ -72,21 +84,33 @@ final class ServerSnippet
             . '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$))';
     }
 
-    private static function proxy(string $server, ServicePath $path, mixed $target, string $origin): string
+    private static function upstream(mixed $target, string $origin): Origin
     {
         $upstream = \is_string($target) ? Origin::tryFromString($target) : null;
         if ($upstream === null || $upstream->key() === Origin::fromString($origin)->key()) {
             throw new InvalidArgumentException('Expected a separate, fixed service origin.');
         }
+
+        return $upstream;
+    }
+
+    private static function proxy(string $server, ServicePath $path, mixed $target, string $origin): string
+    {
+        $upstream = self::upstream($target, $origin);
         $address = $upstream->canonical();
         $prefix = '/\.well-known/' . $path->suffix;
         $pattern = '^' . $prefix . '(?:/|$)';
         $canonical = $prefix . '(?:/(?!\.(?:/|[? ]|$))(?![^/? ]*\.\.)[A-Za-z0-9._~-]+)*';
+        $opening = '{';
+        if (class_exists(AcmeChallenge::class) && $path->suffix === AcmeChallenge::ID) {
+            $canonical = $prefix . '/' . AcmeChallenge::TOKEN_PATTERN;
+            $opening .= "\n    access_log off;";
+        }
         if ($server === 'nginx') {
             $tls = $upstream->scheme === 'https' ? "\n    proxy_ssl_server_name on;\n    proxy_ssl_verify on;" : '';
 
             return <<<NGINX
-                location ~ "$pattern" {
+                location ~ "$pattern" $opening
                     if (\$request_uri !~ "^$canonical(?:[?]|\$)") { return 400; }
                     proxy_set_header Host \$proxy_host;
                     proxy_set_header Forwarded "";

@@ -182,6 +182,10 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
+        if ($id === 'acme-challenge') {
+            return 'HTTP-01 requires an application provider or a delegated upstream via server-config --services.';
+        }
+
         return $id === 'webfinger' ? 'WebFinger requires an application provider for resource queries.' : null;
     }
 
