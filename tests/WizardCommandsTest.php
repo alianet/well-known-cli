@@ -49,6 +49,15 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tor-relay/ed25519-master-pubkey.txt', $value . "\n", 'text/plain; charset=utf-8', ['publicKeys' => [$value]]);
     }
 
+    public function testInspectTerraform(): void
+    {
+        $this->checkFileBytes(
+            'terraform.json',
+            '{"modules.v1":"../Modules/v1/"}' . "\n",
+            fields: ['services' => ['modules.v1' => '../Modules/v1/']],
+        );
+    }
+
     public function testInspectIcDomains(): void
     {
         $this->checkFileBytes(

@@ -40,6 +40,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/hoba',
             '/public/.well-known/tor-relay/rsa-fingerprint.txt',
             '/public/.well-known/tor-relay/ed25519-master-pubkey.txt',
+            '/public/.well-known/terraform.json',
             '/public/.well-known/ic-domains',
             '/public/.well-known/csvm',
             '/public/.well-known/repute-template',
@@ -105,26 +106,38 @@ final class PublishingCommandsTest extends TestCase
     public function testReputeTemplate(): void
     {
         $templates = ['https://{service}/{application}/{subject}{?assertion}', 'http://{service}/{application}/{subject}/{assertion}'];
-        $this->checkTextPublication('repute-template', ['templates' => $templates], implode("\r\n", $templates), 'public, max-age=86400');
+        $this->checkPublication('repute-template', ['templates' => $templates], implode("\r\n", $templates), 'public, max-age=86400');
     }
 
     public function testTorRelayRsa(): void
     {
         $value = 'A234567890123456789012345678901234567ABC';
         self::assertStringContainsString('/.well-known/tor-relay/rsa-fingerprint.txt', $this->runCli('describe', 'tor-relay/rsa-fingerprint.txt', '--capability')[0]);
-        $this->checkTextPublication('tor-relay/rsa-fingerprint.txt', ['fingerprints' => [$value]], $value . "\n", 'no-store', 'provisional', 'security');
+        $this->checkPublication('tor-relay/rsa-fingerprint.txt', ['fingerprints' => [$value]], $value . "\n", 'no-store', 'provisional', 'security');
     }
 
     public function testTorRelayEd25519(): void
     {
         $value = 'yp0fwtp4aa/VMyZJGz8vN7Km3zYet1YBZwqZEk1CwHI';
         self::assertStringContainsString('/.well-known/tor-relay/ed25519-master-pubkey.txt', $this->runCli('describe', 'tor-relay/ed25519-master-pubkey.txt', '--capability')[0]);
-        $this->checkTextPublication('tor-relay/ed25519-master-pubkey.txt', ['publicKeys' => [$value]], $value . "\n", 'no-store', 'provisional', 'security');
+        $this->checkPublication('tor-relay/ed25519-master-pubkey.txt', ['publicKeys' => [$value]], $value . "\n", 'no-store', 'provisional', 'security');
+    }
+
+    public function testTerraform(): void
+    {
+        $this->checkPublication(
+            'terraform.json',
+            ['services' => ['modules.v1' => '../Modules/v1/']],
+            '{"modules.v1":"../Modules/v1/"}' . "\n",
+            'no-store',
+            'provisional',
+            mediaType: 'application/json',
+        );
     }
 
     public function testIcDomains(): void
     {
-        $this->checkTextPublication(
+        $this->checkPublication(
             'ic-domains',
             ['domains' => ['App.example.com', 'www.example.com']],
             "app.example.com\nwww.example.com\n",
@@ -136,7 +149,7 @@ final class PublishingCommandsTest extends TestCase
     public function testCsvm(): void
     {
         $templates = ['{+url}-metadata.json', 'csv-metadata.json'];
-        $this->checkTextPublication('csvm', ['templates' => $templates], implode("\n", $templates), 'no-store');
+        $this->checkPublication('csvm', ['templates' => $templates], implode("\n", $templates), 'no-store');
     }
 
     public function testProbingTxt(): void
@@ -515,8 +528,8 @@ final class PublishingCommandsTest extends TestCase
         self::assertFileDoesNotExist($this->root . '/state/publication.lock');
     }
 
-    /** @param array<string, list<string>> $fields */
-    private function checkTextPublication(string $id, array $fields, string $body, string $cache, string $status = 'permanent', string $profile = 'publishing'): void
+    /** @param array<string, mixed> $fields */
+    private function checkPublication(string $id, array $fields, string $body, string $cache, string $status = 'permanent', string $profile = 'publishing', string $mediaType = 'text/plain'): void
     {
         [$json] = $this->runCli('init', '--profile=' . $profile, '--format=json');
         $init = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
@@ -534,7 +547,7 @@ final class PublishingCommandsTest extends TestCase
         foreach (['nginx', 'apache'] as $server) {
             [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
             self::assertSame(0, $code, $errors);
-            self::assertStringContainsString('text/plain', $snippet);
+            self::assertStringContainsString($mediaType, $snippet);
             self::assertStringContainsString($cache, $snippet);
         }
     }
