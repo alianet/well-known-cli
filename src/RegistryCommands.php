@@ -251,6 +251,9 @@ final class RegistryCommands
         if ($id === 'ni') {
             return 'Proxy GET/HEAD via server-config --services to an application provider that verifies the digest or redirects safely.';
         }
+        if ($id === 'pki-validation') {
+            return 'Proxy GET/HEAD via server-config --services to an application provider serving text/plain CA proofs by origin and filename.';
+        }
         if ($id === 'genid') {
             return 'Proxy GET/HEAD RDF Skolem IRI lookups via server-config --services to an application provider. Unknown IDs return 404.';
         }

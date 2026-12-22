@@ -25,7 +25,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=example.com \
 
 chmod 755 "$fixture"
 mkdir -p "$fixture/public/.well-known/"{acme-challenge,pki-validation} "$fixture/state"
-printf 'pki-body' > "$fixture/public/.well-known/pki-validation/token"
+mkdir -p "$fixture/public/.well-known/pki-validation/external"
+printf 'pki-body' > "$fixture/public/.well-known/pki-validation/external/token"
 printf 'challenge-body' > "$fixture/public/.well-known/acme-challenge/token"
 printf 'hidden-body' > "$fixture/public/.well-known/.hidden"
 printf 'script-body' > "$fixture/public/.well-known/sample.PHP8.txt"
@@ -111,7 +112,8 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","ni":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+test "$(cat "$fixture/public/.well-known/pki-validation/external/token")" = pki-body
+printf '%s' '{"pki-validation":"http://127.0.0.1:8090","mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","ni":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
 mkdir -p "$fixture/backend/.well-known/hoba"
@@ -124,6 +126,10 @@ mkdir -p "$fixture/backend/.well-known/idp-proxy"
 printf script > "$fixture/backend/.well-known/idp-proxy/v2"
 printf unexpected > "$fixture/backend/.well-known/idp-proxy/default"
 mkdir -p "$fixture/backend/.well-known/genid/nested"
+mkdir -p "$fixture/backend/.well-known/pki-validation/nested"
+printf proof > "$fixture/backend/.well-known/pki-validation/A.txt"
+printf unexpected > "$fixture/backend/.well-known/pki-validation/nested/item"
+printf unexpected > "$fixture/backend/.well-known/pki-validation/.hidden"
 mkdir -p "$fixture/backend/.well-known/ni/sha-256-32"
 printf "Hello World!" > "$fixture/backend/.well-known/ni/sha-256-32/f4OxZQ"
 printf unexpected > "$fixture/backend/.well-known/ni/sha-256-32/f4OxZR"
@@ -272,6 +278,13 @@ check_server() {
     test "$(cat "$fixture/body")" = rdf-route
     request 404 /.well-known/genid/nested/item
     request 400 /.well-known/genid/%61-1
+    request_host=unrelated.example request 404 /.well-known/pki-validation/A.txt
+    request_host=example.com:1 request 404 /.well-known/pki-validation/A.txt
+    request_host=example.com:$public_port request 200 /.well-known/pki-validation/A.txt
+    test "$(cat "$fixture/body")" = proof
+    request 404 /.well-known/pki-validation/nested/item
+    request 404 /.well-known/pki-validation/.hidden
+    request_host=example.com:$public_port request 400 /.well-known/pki-validation/%41.txt
     request 400 /.well-known/coap
     request 400 /.well-known/coap?bad -H "Upgrade: websocket"
     request 404 /.well-known/coap/child
@@ -505,8 +518,8 @@ for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/
             assert headers['link'] == [f'<{origin}/.well-known/api-catalog>; rel="api-catalog"'], detail
             assert headers['content-type'] == ['application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'], detail
 
-for path in ('/other.txt', '/.well-known/external', '/.well-known/acme-challenge/token',
-             '/.well-known/pki-validation/token'):
+assert request('GET', '/.well-known/pki-validation/external/token')[0] == 404
+for path in ('/other.txt', '/.well-known/external', '/.well-known/acme-challenge/token'):
     status, headers, _ = request('GET', path)
     assert status == 200 and not {
         'access-control-allow-origin', 'link', 'allow', 'cache-control', 'x-content-type-options'

@@ -7,6 +7,7 @@ namespace Alianet\WellKnownCli\Tests;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\Ni;
+use Alianet\WellKnown\Http\PkiValidation;
 use Alianet\WellKnown\Registry\Registry;
 use Alianet\WellKnownCli\Profile;
 use PHPUnit\Framework\TestCase;
@@ -80,9 +81,9 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
             self::assertNotEmpty($row['specificationReference']);
 
-            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
+            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'pki-validation', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
                 self::assertStringNotContainsString('"' . $id . '"', $template);
-                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
+                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp', 'cyclic-trigger', 'est', 'genid', 'pki-validation', 'ni', 'hoba', 'idp-proxy', 'looking-glass'], true)) {
                     self::assertStringContainsString('application provider', $output);
                 }
 
@@ -341,6 +342,12 @@ final class RegistryCommandsTest extends TestCase
             unlink($config);
             unlink($services);
         }
+    }
+
+    public function testPkiValidationDelegation(): void
+    {
+        self::assertStringNotContainsString('pki-validation', $this->runCli('init', '--full', '--format=json')[0]);
+        $this->checkLookupDelegation('pki-validation', 'CA proofs', PkiValidation::FILENAME_PATTERN);
     }
 
     public function testGenidDelegation(): void
@@ -778,7 +785,7 @@ final class RegistryCommandsTest extends TestCase
             [, $message, $exit] = $this->runCli('validate', $host, ...$args);
             self::assertSame(0, $exit);
             self::assertStringContainsString('accepted', $message);
-            foreach (['strict' => 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
+            foreach (['strict' => $id === 'pki-validation' ? 2 : 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
                 self::assertSame($expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
             }
             foreach (['apache', 'nginx'] as $server) {

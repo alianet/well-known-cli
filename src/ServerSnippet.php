@@ -27,6 +27,7 @@ use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Ni;
 use Alianet\WellKnown\Http\Origin;
+use Alianet\WellKnown\Http\PkiValidation;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
@@ -70,9 +71,7 @@ final class ServerSnippet
                 : "location ~ \"" . $guard . "\" {\n    return 403;\n}",
         ];
 
-        foreach ($proxies as [$path, $target]) {
-            $blocks[] = self::proxy($server, $path, $target, $plan->origin);
-        }
+        array_push($blocks, ...$this->proxyBlocks($server, $plan->origin, $proxies));
 
         foreach ($plan->files as $path => $file) {
             $blocks[] = $this->file($server, '/' . $path, $file, $plan->responsePolicies[$path] ?? null);
@@ -92,6 +91,28 @@ final class ServerSnippet
     public function validateServices(string $origin): void
     {
         $this->proxies($origin);
+    }
+
+    /**
+     * @param list<array{ServicePath, Origin}> $proxies
+     * @return list<string>
+     */
+    private function proxyBlocks(string $server, string $origin, array $proxies): array
+    {
+        $blocks = [];
+        foreach ($proxies as [$path, $target]) {
+            $blocks[] = self::proxy($server, $path, $target, $origin);
+        }
+
+        if (isset($this->services['pki-validation'])) {
+            // Prevent unmatched filenames from falling through to the document root.
+            $invalid = '^/\.well-known/pki-validation(?:$|/(?!' . PkiValidation::FILENAME_PATTERN . '$))';
+            $blocks[] = $server === 'apache'
+                ? "RewriteRule \"$invalid\" - [R=404,L]"
+                : "location ~ \"$invalid\" { return 404; }";
+        }
+
+        return $blocks;
     }
 
     /** @return list<array{ServicePath, Origin}> */
@@ -121,7 +142,7 @@ final class ServerSnippet
                 continue;
             }
             if ($suffix !== 'appspecific') {
-                $proxies[] = [self::servicePath($suffix), self::upstream($target, $origin)];
+                $proxies[] = [$this->servicePath($suffix, $origin), self::upstream($target, $origin)];
                 continue;
             }
             array_push($proxies, ...$this->applicationProxies($origin, $target));
@@ -130,7 +151,23 @@ final class ServerSnippet
         return $proxies;
     }
 
-    private static function servicePath(string $suffix): ServicePath
+    private function servicePath(string $suffix, string $origin): ServicePath
+    {
+        if ($suffix === 'pki-validation') {
+            if (!class_exists(PkiValidation::class)) {
+                throw new InvalidArgumentException('PKI validation requires compatible Core.');
+            }
+            $issue = PkiValidation::originIssue(Origin::fromString($origin), $this->profile);
+            if ($issue?->severity === Severity::Error) {
+                throw new InvalidArgumentException($issue->message);
+            }
+
+            return PkiValidation::path();
+        }
+        return self::lookupPath($suffix);
+    }
+
+    private static function lookupPath(string $suffix): ServicePath
     {
         if ($suffix === 'ni') {
             if (!class_exists(Ni::class)) {
@@ -373,6 +410,7 @@ final class ServerSnippet
         $segments = match ($path->suffix) {
             'ni' => Ni::pairPattern(),
             'genid' => Genid::ID_PATTERN,
+            'pki-validation' => PkiValidation::FILENAME_PATTERN,
             'looking-glass' => LookingGlass::commandPattern($path),
             default => null,
         };
@@ -485,6 +523,25 @@ final class ServerSnippet
             APACHE;
     }
 
+    /** @return array{string, string, string, string} */
+    private static function proxyHost(ServicePath $path, string $origin, string $pattern): array
+    {
+        if ($path->suffix !== 'pki-validation') {
+            return ['$proxy_host', 'Off', '', ''];
+        }
+
+        $public = Origin::fromString($origin);
+        $authority = explode('://', $public->canonical())[1];
+        $allowed = preg_quote($public->host) . ($authority === $public->host ? "(?::$public->port)?" : ":$public->port");
+
+        return [
+            '"' . $authority . '"',
+            "On\n    RequestHeader set Host \"$authority\"",
+            "\n    if (\$http_host !~* \"^$allowed\$\") { return 404; }",
+            "\nRewriteCond %{HTTP_HOST} \"!^$allowed\$\" [NC]\nRewriteRule \"$pattern\" - [R=404,L]",
+        ];
+    }
+
     private static function proxy(string $server, ServicePath $path, Origin $upstream, string $origin): string
     {
         if ($path->suffix === 'mercure') {
@@ -500,6 +557,7 @@ final class ServerSnippet
         $prefix = '/\.well-known/' . $path->suffix;
         [$canonical, $pattern, $match] = self::proxyPatterns($path, $prefix);
         $opening = '{';
+        [$host, $preserve, $nginxGuard, $apacheGuard] = self::proxyHost($path, $origin, $pattern);
         if (class_exists(AcmeChallenge::class) && $path->suffix === AcmeChallenge::ID) {
             $canonical = $prefix . '/' . AcmeChallenge::TOKEN_PATTERN;
             $opening .= "\n    access_log off;";
@@ -508,9 +566,9 @@ final class ServerSnippet
             $tls = $upstream->scheme === 'https' ? "\n    proxy_ssl_server_name on;\n    proxy_ssl_verify on;" : '';
 
             return <<<NGINX
-                location ~ "$pattern" $opening
+                location ~ "$pattern" $opening$nginxGuard
                     if (\$request_uri !~ "^$canonical(?:[?]|\$)") { return 400; }
-                    proxy_set_header Host \$proxy_host;
+                    proxy_set_header Host $host;
                     proxy_set_header Forwarded "";
                     proxy_set_header X-Forwarded-Host "";$tls
                     proxy_pass $address;
@@ -521,12 +579,12 @@ final class ServerSnippet
         $tls = $upstream->scheme === 'https' ? "SSLProxyEngine On\nSSLProxyVerify require\nSSLProxyCheckPeerName On\n" : '';
 
         return <<<APACHE
-            RewriteEngine On
+            RewriteEngine On$apacheGuard
             RewriteCond %{THE_REQUEST} "!^[^ ]+ +$canonical(?:[?]| )"
             RewriteRule "$pattern" - [R=400,L]
             {$tls}ProxyPassMatch "$match" "$address\$1"
             <LocationMatch "$pattern">
-                ProxyPreserveHost Off
+                ProxyPreserveHost $preserve
                 ProxyAddHeaders Off
                 RequestHeader unset Forwarded
                 RequestHeader unset X-Forwarded-Host
