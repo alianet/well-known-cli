@@ -38,6 +38,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/stun-key',
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
+            '/public/.well-known/csvm',
             '/public/.well-known/repute-template',
             '/public/.well-known/probing.txt',
             '/public/.well-known/trust.txt',
@@ -100,28 +101,13 @@ final class PublishingCommandsTest extends TestCase
 
     public function testReputeTemplate(): void
     {
-        $id = 'repute-template';
         $templates = ['https://{service}/{application}/{subject}{?assertion}', 'http://{service}/{application}/{subject}/{assertion}'];
-        $body = implode("\r\n", $templates);
-        [$json] = $this->runCli('init', '--profile=publishing', '--format=json');
-        $init = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($init);
-        self::assertIsArray($init['endpoints']);
-        self::assertIsArray($init['endpoints'][$id]);
-        self::assertFalse($init['endpoints'][$id]['enabled']);
-        self::assertStringContainsString('permanent', $this->runCli('describe', $id)[0]);
-        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'templates' => $templates]]);
-        $host = '--origin=https://example.com';
-        self::assertSame(0, $this->runCli('validate', $config, $host)[2]);
-        self::assertSame([$body, '', 0], $this->runCli('render', $id, $config));
-        self::assertSame(0, $this->publish('generate')[2]);
-        self::assertSame($body, file_get_contents($this->root . '/public/.well-known/' . $id));
-        foreach (['nginx', 'apache'] as $server) {
-            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
-            self::assertSame(0, $code, $errors);
-            self::assertStringContainsString('text/plain', $snippet);
-            self::assertStringContainsString('public, max-age=86400', $snippet);
-        }
+        $this->checkTemplatePublication('repute-template', $templates, "\r\n", 'public, max-age=86400');
+    }
+
+    public function testCsvm(): void
+    {
+        $this->checkTemplatePublication('csvm', ['{+url}-metadata.json', 'csv-metadata.json'], "\n", 'no-store');
     }
 
     public function testProbingTxt(): void
@@ -498,6 +484,31 @@ final class PublishingCommandsTest extends TestCase
         self::assertSame(2, $this->runCli('validate', '--config=' . $config . '.missing')[2]);
         self::assertDirectoryDoesNotExist($this->root . '/public/.well-known');
         self::assertFileDoesNotExist($this->root . '/state/publication.lock');
+    }
+
+    /** @param list<string> $templates */
+    private function checkTemplatePublication(string $id, array $templates, string $separator, string $cache): void
+    {
+        $body = implode($separator, $templates);
+        [$json] = $this->runCli('init', '--profile=publishing', '--format=json');
+        $init = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($init);
+        self::assertIsArray($init['endpoints']);
+        self::assertIsArray($init['endpoints'][$id]);
+        self::assertFalse($init['endpoints'][$id]['enabled']);
+        self::assertStringContainsString('permanent', $this->runCli('describe', $id)[0]);
+        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'templates' => $templates]]);
+        $host = '--origin=https://example.com';
+        self::assertSame(0, $this->runCli('validate', $config, $host)[2]);
+        self::assertSame([$body, '', 0], $this->runCli('render', $id, $config));
+        self::assertSame(0, $this->publish('generate')[2]);
+        self::assertSame($body, file_get_contents($this->root . '/public/.well-known/' . $id));
+        foreach (['nginx', 'apache'] as $server) {
+            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
+            self::assertSame(0, $code, $errors);
+            self::assertStringContainsString('text/plain', $snippet);
+            self::assertStringContainsString($cache, $snippet);
+        }
     }
 
     /** @return array{enabled: true, contact: list<string>, expires: string} */

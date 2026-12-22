@@ -55,6 +55,7 @@ $endpoints = [
         'content' => file_get_contents('/cli/tests/related-website-set.json'),
     ],
     'mud' => ['enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{}'],
+    'csvm' => ['enabled' => true, 'templates' => ['{+url}-metadata.json', 'csv-metadata.json']],
     'repute-template' => ['enabled' => true, 'templates' => ['https://{service}/{application}/{subject}{?assertion}', 'http://{service}/{application}/{subject}/{assertion}']],
     'probing.txt' => [
         'enabled' => true,
@@ -488,6 +489,10 @@ PHP
     request 404 /.well-known/est/%2569tem
     request 400 /.well-known/est/devices/%63acerts
     request 404 /.well-known/est-other/item
+    request 200 /.well-known/csvm
+    cmp "$fixture/body" "$fixture/public/.well-known/csvm"
+    grep -Eiq $'^Content-Type: text/plain; charset=utf-8\r$' "$fixture/headers"
+    request 404 /.well-known/csvm/extra
     request 200 /.well-known/repute-template
     cmp "$fixture/body" "$fixture/public/.well-known/repute-template"
     grep -Eiq $'^Content-Type: text/plain; charset=utf-8\r$' "$fixture/headers"
@@ -560,7 +565,7 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
-                 'repute-template', 'probing.txt', 'trust.txt', 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
+                 'csvm', 'repute-template', 'probing.txt', 'trust.txt', 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

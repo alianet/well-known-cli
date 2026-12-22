@@ -37,6 +37,16 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
+    public function testInspectCsvm(): void
+    {
+        $this->checkFileBytes(
+            'csvm',
+            "{+url}-metadata.json\ncsv-metadata.json",
+            'text/plain; charset=utf-8',
+            ['templates' => ['{+url}-metadata.json', 'csv-metadata.json']],
+        );
+    }
+
     public function testInspectReputeTemplate(): void
     {
         $line = 'https://{service}/{application}/{subject}{?assertion}';
