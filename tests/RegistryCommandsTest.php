@@ -78,9 +78,9 @@ final class RegistryCommandsTest extends TestCase
             self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
             self::assertNotEmpty($row['specificationReference']);
 
-            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski'], true)) {
+            if ($resource->publicationModes() === [] || \in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp'], true)) {
                 self::assertStringNotContainsString('"' . $id . '"', $template);
-                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski'], true)) {
+                if (\in_array($id, ['webfinger', 'acme-challenge', 'appspecific', 'brski', 'cmp'], true)) {
                     self::assertStringContainsString('application provider', $output);
                 }
 
@@ -95,6 +95,46 @@ final class RegistryCommandsTest extends TestCase
             }
 
             self::assertStringContainsString($resource->basePath, $list);
+        }
+    }
+
+    public function testCmpDelegation(): void
+    {
+        $config = sys_get_temp_dir() . '/cmp-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, '{"cmp":{"upstream":"https://backend:8080","profiles":["devices"]}}');
+            $args = ['--config=' . $config, '--services=' . $services];
+            $host = '--origin=https://example.org';
+            foreach ([[], ['--capability']] as $options) {
+                self::assertStringContainsString('application/pkixcmp', $this->runCli('describe', 'cmp', ...$options)[0]);
+            }
+            [, $message, $exit] = $this->runCli('validate', $host, ...$args);
+            self::assertSame(0, $exit);
+            self::assertStringContainsString('accepted', $message);
+            foreach (['strict' => 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
+                self::assertSame($expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
+            }
+            foreach (['apache', 'nginx'] as $server) {
+                [$out, $error, $exit] = $this->runCli('server-config', $server, $host, ...$args);
+                self::assertSame(0, $exit, $error);
+                self::assertStringContainsString('/\.well-known/cmp$', $out);
+                self::assertStringContainsString('/\.well-known/cmp/p/devices/keyupdate$', $out);
+                self::assertStringNotContainsString('cmp(?:/', $out);
+                self::assertStringContainsString('https://backend:8080', $out);
+            }
+            self::assertSame(2, $this->runCli('render', 'cmp', '--config=' . $config)[2]);
+            $invalidMap = ['upstream' => 'https://backend', 'profiles' => ['a/../b']];
+            foreach ([$invalidMap, 'https://EXAMPLE.org:443', 'https://backend/path', [], "http://backend\n", '-----BEGIN PRIVATE KEY-----'] as $invalid) {
+                file_put_contents($services, json_encode(['cmp' => $invalid], \JSON_THROW_ON_ERROR));
+                [, $error, $exit] = $this->runCli('validate', $host, ...$args);
+                self::assertSame(2, $exit);
+                self::assertStringNotContainsString('PRIVATE KEY', $error);
+            }
+        } finally {
+            unlink($config);
+            unlink($services);
         }
     }
 

@@ -36,6 +36,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | --- | --- | --- | --- | --- | --- | --- |
 | `/.well-known/brski/{operation}` | Device bootstrapping with application-managed vouchers. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/brski.md) |
 | `/.well-known/change-password` | Password change page discovery. | L3 | C0 | Redirect | Location | [Guide](docs/standards/change-password.md) |
+| `/.well-known/cmp` | Certificate management over HTTP with an application PKI handler. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/cmp.md) |
 | `/.well-known/gpc.json` | Global Privacy Control declaration. | L2 | C0 | Static | Fields | [Guide](docs/standards/gpc.json.md) |
 | `/.well-known/security.txt` | Vulnerability disclosure contacts and policy. | L2 | C0 | Static | Fields | [Guide](docs/standards/security.txt.md) |
 | `/.well-known/tdmrep.json` | Text and data mining reservation rules. | L2 | C0 | Static | Fields | [Guide](docs/standards/tdmrep.json.md) |

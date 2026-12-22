@@ -187,6 +187,9 @@ final class RegistryCommands
         if ($id === 'ashrae' && class_exists(Ashrae::class)) {
             return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
         }
+        if ($id === 'cmp') {
+            return 'Proxy CMP POST (application/pkixcmp) to an application provider via server-config --services. Profiles use /p/{name}.';
+        }
         if ($id === 'brski' && class_exists(Brski::class)) {
             return 'Delegate BRSKI operations via server-config --services. The application provider validates artifacts and decides vouchers. '
                 . 'Only requestvoucher supports redirect.';

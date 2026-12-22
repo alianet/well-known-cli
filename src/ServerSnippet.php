@@ -12,6 +12,7 @@ use Alianet\WellKnown\Http\AcmeChallenge;
 use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
+use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -87,6 +88,10 @@ final class ServerSnippet
             if (!class_exists(ServicePath::class)) {
                 throw new InvalidArgumentException('Expected a supported service suffix.');
             }
+            if ($suffix === 'cmp') {
+                array_push($proxies, ...self::cmpProxies($origin, $target));
+                continue;
+            }
             if ($suffix === 'brski') {
                 array_push($proxies, ...$this->brskiProxies($origin, $target));
                 continue;
@@ -103,6 +108,22 @@ final class ServerSnippet
         }
 
         return $proxies;
+    }
+
+    /** @return list<array{ServicePath, Origin}> */
+    private static function cmpProxies(string $origin, mixed $target): array
+    {
+        if (!class_exists(Cmp::class)) {
+            throw new InvalidArgumentException('CMP delegation requires compatible Core.');
+        }
+        $settings = \is_array($target) ? $target : ['upstream' => $target];
+        if (array_diff(array_keys($settings), ['upstream', 'profiles']) !== []) {
+            throw new InvalidArgumentException('Unexpected CMP service option.');
+        }
+        $upstream = self::upstream($settings['upstream'] ?? null, $origin);
+        $paths = Cmp::paths(\array_key_exists('profiles', $settings) ? $settings['profiles'] : []);
+
+        return array_map(static fn(ServicePath $path): array => [$path, $upstream], $paths);
     }
 
     /** @return list<array{ServicePath, Origin}> */
@@ -137,7 +158,7 @@ final class ServerSnippet
 
     private static function exact(ServicePath $path): bool
     {
-        return $path->segments !== [] || $path->suffix === 'ashrae';
+        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp'], true);
     }
 
     /** @return list<array{ServicePath, Origin}> */

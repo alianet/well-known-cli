@@ -111,7 +111,11 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"est":"http://127.0.0.1:8090"}' > "$fixture/services.json"
+printf '%s' '{"est":"http://127.0.0.1:8090","cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+for profile in devices unknown; do
+    mkdir -p "$fixture/backend/.well-known/cmp/p/$profile"
+    printf 'cmp-route' > "$fixture/backend/.well-known/cmp/p/$profile/keyupdate"
+done
 mkdir -p "$fixture/backend/.well-known/est"
 printf 'service-body' > "$fixture/backend/.well-known/est/item"
 for server in apache nginx; do
@@ -223,6 +227,11 @@ check_server() {
 
     request_host=unrelated.example request 200 '/.well-known/est/item?host=unrelated.example'
     test "$(cat "$fixture/body")" = service-body
+    # The static backend tests path delegation only. CMP method checks belong to the application.
+    request 200 /.well-known/cmp/p/devices/keyupdate
+    test "$(cat "$fixture/body")" = cmp-route
+    request 404 /.well-known/cmp/p/unknown/keyupdate
+    request 400 /.well-known/cmp/p/%64evices/keyupdate
     request 400 /.well-known/est/%2569tem
     request 404 /.well-known/est-other/item
     request 200 /.well-known/security.txt
