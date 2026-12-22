@@ -73,9 +73,7 @@ final class ServerSnippet
 
         array_push($blocks, ...$this->proxyBlocks($server, $plan->origin, $proxies));
 
-        foreach ($plan->files as $path => $file) {
-            $blocks[] = $this->file($server, '/' . $path, $file, $plan->responsePolicies[$path] ?? null);
-        }
+        array_push($blocks, ...$this->fileBlocks($server, $plan));
 
         foreach ($this->redirects as $path => $redirect) {
             $blocks[] = self::redirect($server, '/' . $path, $redirect, $plan->origin);
@@ -674,6 +672,27 @@ final class ServerSnippet
             APACHE;
     }
 
+    /** @return list<string> */
+    private function fileBlocks(string $server, PublicationPlan $plan): array
+    {
+        $blocks = [];
+        // A generated subdirectory must not redirect requests for the bare registration.
+        $guarded = [];
+        foreach ($plan->files as $path => $file) {
+            $parent = '/' . \dirname($path);
+            if (\in_array($parent, ['/.well-known/tpcd', '/.well-known/tor-relay'], true) && !isset($guarded[$parent])) {
+                $guarded[$parent] = true;
+                $blocks[] = $server === 'apache'
+                    ? "RewriteEngine On\nRewriteRule ^" . preg_quote($parent) . "/?$ - [R=404,L]"
+                    : "location = $parent { return 404; }\nlocation = $parent/ { return 404; }";
+            }
+
+            $blocks[] = $this->file($server, '/' . $path, $file, $plan->responsePolicies[$path] ?? null);
+        }
+
+        return $blocks;
+    }
+
     private function file(string $server, string $uri, RenderedDocument $file, ?ResponsePolicy $policy): string
     {
         self::assertSupported($uri, $file->mediaType);
@@ -685,20 +704,9 @@ final class ServerSnippet
         self::assertHeaders($policy, $uri);
         $mediaType = addcslashes($file->mediaType, '"');
 
-        $block = $server === 'apache'
+        return $server === 'apache'
             ? $this->apacheFile($uri, $mediaType, $policy)
             : $this->nginxFile($uri, $mediaType, $policy);
-
-        // Prevent directory redirects when the grace period file creates the parent directory.
-        if ($uri === '/.well-known/tpcd/grace-period.json') {
-            $guard = $server === 'apache'
-                ? "RewriteEngine On\nRewriteRule ^/\\.well-known/tpcd/?$ - [R=404,L]"
-                : "location = /.well-known/tpcd { return 404; }\nlocation = /.well-known/tpcd/ { return 404; }";
-
-            return $guard . "\n\n" . $block;
-        }
-
-        return $block;
     }
 
     /** @return list<string> */

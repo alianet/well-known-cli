@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Support Tor relay RSA fingerprints and Ed25519 public master keys under `/.well-known/tor-relay/` (L2).
 - Support Internet Computer custom domains at `/.well-known/ic-domains` (L2).
 - Support CSV metadata location templates at `/.well-known/csvm` (L2).
 

@@ -30,7 +30,7 @@ enum Profile: string
         self::Matrix->value => ['matrix/client', 'matrix/server'],
         self::Publishing->value => ['tdmrep.json', 'trust.txt', 'probing.txt', 'repute-template', 'csvm', 'ic-domains'],
         self::Website->value => ['security.txt', 'gpc.json', 'dnt-policy.txt'],
-        self::Security->value => ['security.txt', 'http-opportunistic', 'mud', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'tpcd/grace-period.json'],
+        self::Security->value => ['security.txt', 'http-opportunistic', 'mud', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'tpcd/grace-period.json', 'tor-relay/rsa-fingerprint.txt', 'tor-relay/ed25519-master-pubkey.txt'],
         self::Mobile->value => ['apple-app-site-association', 'assetlinks.json'],
         self::Mail->value => ['mta-sts.txt'],
         self::Api->value => [

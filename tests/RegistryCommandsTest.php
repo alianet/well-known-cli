@@ -761,6 +761,8 @@ final class RegistryCommandsTest extends TestCase
                 'privacy-sandbox-attestations.json' => ['enabled' => false],
                 'related-website-set.json' => ['enabled' => false],
                 'tpcd/grace-period.json' => ['enabled' => false],
+                'tor-relay/rsa-fingerprint.txt' => ['enabled' => false],
+                'tor-relay/ed25519-master-pubkey.txt' => ['enabled' => false],
             ]],
             json_decode($profile, true, flags: \JSON_THROW_ON_ERROR),
         );

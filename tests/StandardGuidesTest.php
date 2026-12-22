@@ -21,7 +21,10 @@ final class StandardGuidesTest extends TestCase
         $actual = self::catalog($root);
 
         foreach (ResourceCatalog::all() as $resource) {
-            $name = $resource->id === 'tpcd/grace-period.json' ? 'tpcd' : str_replace('/', '-', $resource->id);
+            $name = match ($resource->registrationSuffix) {
+                'tpcd', 'tor-relay' => $resource->registrationSuffix,
+                default => str_replace('/', '-', $resource->id),
+            };
             $file = 'docs/standards/' . $name . '.md';
             $path = $resource->basePath;
             self::assertArrayHasKey($path, $expected);

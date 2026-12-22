@@ -38,6 +38,8 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/stun-key',
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
+            '/public/.well-known/tor-relay/rsa-fingerprint.txt',
+            '/public/.well-known/tor-relay/ed25519-master-pubkey.txt',
             '/public/.well-known/ic-domains',
             '/public/.well-known/csvm',
             '/public/.well-known/repute-template',
@@ -73,7 +75,7 @@ final class PublishingCommandsTest extends TestCase
             unlink($this->root . $file);
         }
 
-        foreach (['/public/.well-known/tpcd', '/public/.well-known/appspecific', '/public/.well-known/acme-challenge', '/public/.well-known/pki-validation', '/public/.well-known', '/public', '/state', ''] as $directory) {
+        foreach (['/public/.well-known/tor-relay', '/public/.well-known/tpcd', '/public/.well-known/appspecific', '/public/.well-known/acme-challenge', '/public/.well-known/pki-validation', '/public/.well-known', '/public', '/state', ''] as $directory) {
             if (!is_dir($this->root . $directory)) {
                 continue;
             }
@@ -104,6 +106,20 @@ final class PublishingCommandsTest extends TestCase
     {
         $templates = ['https://{service}/{application}/{subject}{?assertion}', 'http://{service}/{application}/{subject}/{assertion}'];
         $this->checkTextPublication('repute-template', ['templates' => $templates], implode("\r\n", $templates), 'public, max-age=86400');
+    }
+
+    public function testTorRelayRsa(): void
+    {
+        $value = 'A234567890123456789012345678901234567ABC';
+        self::assertStringContainsString('/.well-known/tor-relay/rsa-fingerprint.txt', $this->runCli('describe', 'tor-relay/rsa-fingerprint.txt', '--capability')[0]);
+        $this->checkTextPublication('tor-relay/rsa-fingerprint.txt', ['fingerprints' => [$value]], $value . "\n", 'no-store', 'provisional', 'security');
+    }
+
+    public function testTorRelayEd25519(): void
+    {
+        $value = 'yp0fwtp4aa/VMyZJGz8vN7Km3zYet1YBZwqZEk1CwHI';
+        self::assertStringContainsString('/.well-known/tor-relay/ed25519-master-pubkey.txt', $this->runCli('describe', 'tor-relay/ed25519-master-pubkey.txt', '--capability')[0]);
+        $this->checkTextPublication('tor-relay/ed25519-master-pubkey.txt', ['publicKeys' => [$value]], $value . "\n", 'no-store', 'provisional', 'security');
     }
 
     public function testIcDomains(): void
@@ -500,15 +516,15 @@ final class PublishingCommandsTest extends TestCase
     }
 
     /** @param array<string, list<string>> $fields */
-    private function checkTextPublication(string $id, array $fields, string $body, string $cache, string $status = 'permanent'): void
+    private function checkTextPublication(string $id, array $fields, string $body, string $cache, string $status = 'permanent', string $profile = 'publishing'): void
     {
-        [$json] = $this->runCli('init', '--profile=publishing', '--format=json');
+        [$json] = $this->runCli('init', '--profile=' . $profile, '--format=json');
         $init = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($init);
         self::assertIsArray($init['endpoints']);
         self::assertIsArray($init['endpoints'][$id]);
         self::assertFalse($init['endpoints'][$id]['enabled']);
-        self::assertStringContainsString($status, $this->runCli('describe', $id)[0]);
+        self::assertStringContainsString($status, $this->runCli('describe', explode('/', $id)[0])[0]);
         $config = '--config=' . $this->configure([$id => ['enabled' => true, ...$fields]]);
         $host = '--origin=https://example.com';
         self::assertSame(0, $this->runCli('validate', $config, $host)[2]);

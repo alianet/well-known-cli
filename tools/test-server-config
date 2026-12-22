@@ -55,6 +55,8 @@ $endpoints = [
         'content' => file_get_contents('/cli/tests/related-website-set.json'),
     ],
     'mud' => ['enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{}'],
+    'tor-relay/rsa-fingerprint.txt' => ['enabled' => true, 'fingerprints' => ['A234567890123456789012345678901234567ABC']],
+    'tor-relay/ed25519-master-pubkey.txt' => ['enabled' => true, 'publicKeys' => ['yp0fwtp4aa/VMyZJGz8vN7Km3zYet1YBZwqZEk1CwHI']],
     'ic-domains' => ['enabled' => true, 'domains' => ['app.example.com', 'www.example.com']],
     'csvm' => ['enabled' => true, 'templates' => ['{+url}-metadata.json', 'csv-metadata.json']],
     'repute-template' => ['enabled' => true, 'templates' => ['https://{service}/{application}/{subject}{?assertion}', 'http://{service}/{application}/{subject}/{assertion}']],
@@ -517,6 +519,9 @@ PHP
     request 200 /.well-known/privacy-sandbox-attestations.json
     cmp "$fixture/body" "$project/tests/attestations.json"
     request 404 /.well-known/privacy-sandbox-attestations.json/extra
+    request 404 /.well-known/tor-relay
+    request 404 /.well-known/tor-relay/
+    request 404 /.well-known/tor-relay/rsa-fingerprint.txt/extra
     request 404 /.well-known/tpcd
     request 404 /.well-known/tpcd/
     request 200 /.well-known/tpcd/grace-period.json
@@ -570,6 +575,8 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
+                 'tor-relay/rsa-fingerprint.txt',
+                 'tor-relay/ed25519-master-pubkey.txt',
                  'ic-domains', 'csvm', 'repute-template', 'probing.txt', 'trust.txt', 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue

@@ -37,6 +37,18 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
+    public function testInspectTorRelayRsa(): void
+    {
+        $value = 'A234567890123456789012345678901234567ABC';
+        $this->checkFileBytes('tor-relay/rsa-fingerprint.txt', $value . "\n", 'text/plain; charset=utf-8', ['fingerprints' => [$value]]);
+    }
+
+    public function testInspectTorRelayEd25519(): void
+    {
+        $value = 'yp0fwtp4aa/VMyZJGz8vN7Km3zYet1YBZwqZEk1CwHI';
+        $this->checkFileBytes('tor-relay/ed25519-master-pubkey.txt', $value . "\n", 'text/plain; charset=utf-8', ['publicKeys' => [$value]]);
+    }
+
     public function testInspectIcDomains(): void
     {
         $this->checkFileBytes(
