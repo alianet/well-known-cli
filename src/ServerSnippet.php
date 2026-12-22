@@ -27,13 +27,14 @@ use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\PkiValidation;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
+use Alianet\WellKnown\Http\StunKey;
 use Alianet\WellKnown\Http\Thread;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use InvalidArgumentException;
 
 final class ServerSnippet
 {
-    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class, 'masque' => Masque::class, 'mercure' => Mercure::class];
+    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class, 'looking-glass' => LookingGlass::class, 'masque' => Masque::class, 'mercure' => Mercure::class, 'stun-key' => StunKey::class];
     private const string UNSAFE_SEGMENT
         = '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$)';
 
@@ -256,7 +257,7 @@ final class ServerSnippet
     }
 
     /**
-     * @param class-string<Brski|Hoba|LookingGlass|Masque|Mercure> $service
+     * @param class-string<Brski|Hoba|LookingGlass|Masque|StunKey|Mercure> $service
      * @return list<array{ServicePath, Origin}>
      */
     private function operationProxies(string $origin, mixed $target, string $service): array
@@ -270,7 +271,7 @@ final class ServerSnippet
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $service::paths());
     }
 
-    /** @param class-string<Est|Brski|Hoba|LookingGlass|Masque|Mercure|IdpProxy> $service */
+    /** @param class-string<Est|Brski|Hoba|LookingGlass|Masque|StunKey|Mercure|IdpProxy> $service */
     private function checkTransport(string $origin, Origin $upstream, string $service): void
     {
         foreach ([Origin::fromString($origin), $upstream] as $host) {
@@ -296,7 +297,7 @@ final class ServerSnippet
 
     private static function exact(ServicePath $path): bool
     {
-        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap', 'mercure', 'thread'], true);
+        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap', 'mercure', 'stun-key', 'thread'], true);
     }
 
     /** @return list<array{ServicePath, Origin}> */
@@ -526,7 +527,7 @@ final class ServerSnippet
     /** @return array{string, string, string, string} */
     private static function proxyHost(ServicePath $path, string $origin, string $pattern): array
     {
-        if ($path->suffix !== 'pki-validation') {
+        if ($path->suffix !== 'pki-validation' && $path->suffix !== 'stun-key') {
             return ['$proxy_host', 'Off', '', ''];
         }
 
@@ -534,10 +535,32 @@ final class ServerSnippet
         $authority = explode('://', $public->canonical())[1];
         $allowed = preg_quote($public->host) . ($authority === $public->host ? "(?::$public->port)?" : ":$public->port");
 
+        $opening = '';
+        $preserve = "On\n    RequestHeader set Host \"$authority\"";
+        if ($path->suffix === 'stun-key') {
+            $opening .= <<<'NGINX'
+
+                    if ($ssl_client_verify != SUCCESS) { return 403; }
+                    access_log off;
+                    proxy_buffering off;
+                    proxy_cache off;
+                    proxy_next_upstream off;
+                    proxy_set_header Accept-Encoding "";
+                    proxy_ignore_headers X-Accel-Buffering;
+                NGINX;
+            $preserve .= <<<'APACHE'
+
+                    Require ssl-verify-client
+                    RequestHeader unset Accept-Encoding
+                    <IfModule mod_cache.c>
+                        CacheDisable on
+                    </IfModule>
+                APACHE;
+        }
         return [
             '"' . $authority . '"',
-            "On\n    RequestHeader set Host \"$authority\"",
-            "\n    if (\$http_host !~* \"^$allowed\$\") { return 404; }",
+            $preserve,
+            $opening . "\n    if (\$http_host !~* \"^$allowed\$\") { return 404; }",
             "\nRewriteCond %{HTTP_HOST} \"!^$allowed\$\" [NC]\nRewriteRule \"$pattern\" - [R=404,L]",
         ];
     }

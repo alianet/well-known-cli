@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate and proxy the STUN key service over mutually authenticated HTTPS.
+
 - Include the TPCD grace period file in the security profile and static publishing commands.
 
 - Include related-website-set.json in the security profile and static publishing commands.

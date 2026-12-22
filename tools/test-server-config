@@ -128,7 +128,7 @@ php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
 test "$(cat "$fixture/public/.well-known/pki-validation/external/token")" = pki-body
-printf '%s' '{"thread":"http://127.0.0.1:8090","pki-validation":"http://127.0.0.1:8090","mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","ni":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"stun-key":"https://127.0.0.1:8094","thread":"http://127.0.0.1:8090","pki-validation":"http://127.0.0.1:8090","mercure":"http://127.0.0.1:8093","masque":"http://127.0.0.1:8092","looking-glass":"http://127.0.0.1:8090","idp-proxy":{"upstream":"http://127.0.0.1:8090","protocols":["v2"]},"hoba":"http://127.0.0.1:8090","ni":"http://127.0.0.1:8090","genid":"http://127.0.0.1:8090","cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
 mkdir -p "$fixture/backend/.well-known/hoba"
@@ -231,6 +231,7 @@ http {
         listen 8080 ssl;
         ssl_certificate /test/cert.pem;
         ssl_certificate_key /test/key.pem;
+        proxy_ssl_trusted_certificate /test/cert.pem;
         server_name example.com;
         root /test/public;
         location ^~ /.well-known/acme-challenge/ {
@@ -286,6 +287,7 @@ check_server() {
     test "$(cat "$fixture/body")" = script
     request 404 /.well-known/idp-proxy/default
     request 400 /.well-known/idp-proxy/%762
+    request 403 "/.well-known/stun-key?service=stun&name=turn1" -H "X-SSL-Client-Verify: SUCCESS"
     request 200 /.well-known/thread
     test "$(cat "$fixture/body")" = thread
     request 404 /.well-known/thread/extra

@@ -240,6 +240,10 @@ final class RegistryCommands
 
     private static function lookupRequirement(string $id): ?string
     {
+        if ($id === 'stun-key') {
+            return 'Proxy GET/HEAD with service and name via server-config --services. Require mutual TLS and an application provider '
+                . 'that authorizes the certificate and returns application/json with no-store. Disable logging and buffering.';
+        }
         if ($id === 'ni') {
             return 'Proxy GET/HEAD via server-config --services to an application provider that verifies the digest or redirects safely.';
         }
@@ -249,6 +253,11 @@ final class RegistryCommands
         if ($id === 'genid') {
             return 'Proxy GET/HEAD RDF Skolem IRI lookups via server-config --services to an application provider. Unknown IDs return 404.';
         }
+        return self::challengeRequirement($id);
+    }
+
+    private static function challengeRequirement(string $id): ?string
+    {
         if ($id === 'appspecific') {
             return 'Map each lowercase reverse DNS name to an application provider via server-config --services.';
         }
