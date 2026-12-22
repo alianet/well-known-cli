@@ -749,6 +749,7 @@ final class RegistryCommandsTest extends TestCase
                 'mud' => ['enabled' => false],
                 'privacy-sandbox-attestations.json' => ['enabled' => false],
                 'related-website-set.json' => ['enabled' => false],
+                'tpcd/grace-period.json' => ['enabled' => false],
             ]],
             json_decode($profile, true, flags: \JSON_THROW_ON_ERROR),
         );

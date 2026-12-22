@@ -34,6 +34,7 @@ final class WizardCommandsTest extends TestCase
     {
         $this->checkFileBytes('privacy-sandbox-attestations.json', (string) file_get_contents(__DIR__ . '/attestations.json'));
         $this->checkFileBytes('related-website-set.json', (string) file_get_contents(__DIR__ . '/related-website-set.json'));
+        $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
     public function testInspectMudFile(): void

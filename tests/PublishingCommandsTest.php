@@ -39,6 +39,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/mud',
             '/public/.well-known/privacy-sandbox-attestations.json',
             '/public/.well-known/related-website-set.json',
+            '/public/.well-known/tpcd/grace-period.json',
             '/public/.well-known/http-opportunistic',
             '/public/.well-known/idp-proxy',
             '/public/.well-known/looking-glass',
@@ -64,13 +65,19 @@ final class PublishingCommandsTest extends TestCase
             unlink($this->root . $file);
         }
 
-        foreach (['/public/.well-known/appspecific', '/public/.well-known/acme-challenge', '/public/.well-known/pki-validation', '/public/.well-known', '/public', '/state', ''] as $directory) {
+        foreach (['/public/.well-known/tpcd', '/public/.well-known/appspecific', '/public/.well-known/acme-challenge', '/public/.well-known/pki-validation', '/public/.well-known', '/public', '/state', ''] as $directory) {
             if (!is_dir($this->root . $directory)) {
                 continue;
             }
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testTpcdFile(): void
+    {
+        self::assertStringContainsString('/.well-known/tpcd/grace-period.json', $this->runCli('describe', 'tpcd/grace-period.json', '--capability')[0]);
+        $this->checkFile('tpcd/grace-period.json', 'deprecated', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
     public function testRelatedWebsiteSetFile(): void
@@ -448,7 +455,7 @@ final class PublishingCommandsTest extends TestCase
             'enabled' => true, 'mediaType' => 'application/json', 'content' => $body,
         ]]);
         $host = '--origin=https://example.com';
-        self::assertStringContainsString($status, $this->runCli('describe', $id)[0]);
+        self::assertStringContainsString($status, $this->runCli('describe', explode('/', $id)[0])[0]);
         [$output, $errors, $code] = $this->runCli('validate', $config, $host);
         self::assertSame(0, $code, $errors);
         self::assertStringContainsString('deprecated_registration', $output . $errors);

@@ -21,7 +21,8 @@ final class StandardGuidesTest extends TestCase
         $actual = self::catalog($root);
 
         foreach (ResourceCatalog::all() as $resource) {
-            $file = 'docs/standards/' . str_replace('/', '-', $resource->id) . '.md';
+            $name = $resource->id === 'tpcd/grace-period.json' ? 'tpcd' : str_replace('/', '-', $resource->id);
+            $file = 'docs/standards/' . $name . '.md';
             $path = $resource->basePath;
             self::assertArrayHasKey($path, $expected);
             self::assertArrayHasKey($path, $actual, "Missing README row for $path");

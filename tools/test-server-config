@@ -43,6 +43,10 @@ $endpoints = [
         'mediaType' => 'application/json',
         'content' => file_get_contents('/cli/tests/attestations.json'),
     ],
+    'tpcd/grace-period.json' => [
+        'enabled' => true, 'mediaType' => 'application/json',
+        'content' => file_get_contents('/cli/tests/grace-period.json'),
+    ],
     'related-website-set.json' => [
         'enabled' => true,
         'mediaType' => 'application/json',
@@ -471,6 +475,11 @@ PHP
     request 200 /.well-known/privacy-sandbox-attestations.json
     cmp "$fixture/body" "$project/tests/attestations.json"
     request 404 /.well-known/privacy-sandbox-attestations.json/extra
+    request 404 /.well-known/tpcd
+    request 404 /.well-known/tpcd/
+    request 200 /.well-known/tpcd/grace-period.json
+    cmp "$fixture/body" "$project/tests/grace-period.json"
+    request 404 /.well-known/tpcd/grace-period.json/extra
     request 200 /.well-known/related-website-set.json
     cmp "$fixture/body" "$project/tests/related-website-set.json"
     request 404 /.well-known/related-website-set.json/extra
@@ -519,7 +528,7 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
-                 'mud', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
+                 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

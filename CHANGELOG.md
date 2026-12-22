@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include the TPCD grace period file in the security profile and static publishing commands.
+
 - Include related-website-set.json in the security profile and static publishing commands.
 
 - Include supplied Privacy Sandbox attestations in the security profile and static publishing commands.

@@ -661,9 +661,20 @@ final class ServerSnippet
         self::assertHeaders($policy, $uri);
         $mediaType = addcslashes($file->mediaType, '"');
 
-        return $server === 'apache'
+        $block = $server === 'apache'
             ? $this->apacheFile($uri, $mediaType, $policy)
             : $this->nginxFile($uri, $mediaType, $policy);
+
+        // Prevent directory redirects when the grace period file creates the parent directory.
+        if ($uri === '/.well-known/tpcd/grace-period.json') {
+            $guard = $server === 'apache'
+                ? "RewriteEngine On\nRewriteRule ^/\\.well-known/tpcd/?$ - [R=404,L]"
+                : "location = /.well-known/tpcd { return 404; }\nlocation = /.well-known/tpcd/ { return 404; }";
+
+            return $guard . "\n\n" . $block;
+        }
+
+        return $block;
     }
 
     /** @return list<string> */
