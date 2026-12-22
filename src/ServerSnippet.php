@@ -13,6 +13,7 @@ use Alianet\WellKnown\Http\AppSpecific;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Cmp;
+use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -57,7 +58,7 @@ final class ServerSnippet
         ];
 
         foreach ($proxies as [$path, $target]) {
-            $blocks[] = self::proxy($server, $path, $target);
+            $blocks[] = self::proxy($server, $path, $target, $plan->origin);
         }
 
         foreach ($plan->files as $path => $file) {
@@ -88,6 +89,10 @@ final class ServerSnippet
             if (!class_exists(ServicePath::class)) {
                 throw new InvalidArgumentException('Expected a supported service suffix.');
             }
+            if ($suffix === 'coap') {
+                $proxies[] = self::coapProxy($origin, $target);
+                continue;
+            }
             if ($suffix === 'cmp') {
                 array_push($proxies, ...self::cmpProxies($origin, $target));
                 continue;
@@ -108,6 +113,16 @@ final class ServerSnippet
         }
 
         return $proxies;
+    }
+
+    /** @return array{ServicePath, Origin} */
+    private static function coapProxy(string $origin, mixed $target): array
+    {
+        if (!class_exists(Coap::class)) {
+            throw new InvalidArgumentException('CoAP delegation requires compatible Core.');
+        }
+
+        return [Coap::path(), Coap::upstream(Origin::fromString($origin), $target)];
     }
 
     /** @return list<array{ServicePath, Origin}> */
@@ -158,7 +173,7 @@ final class ServerSnippet
 
     private static function exact(ServicePath $path): bool
     {
-        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp'], true);
+        return $path->segments !== [] || \in_array($path->suffix, ['ashrae', 'cmp', 'coap'], true);
     }
 
     /** @return list<array{ServicePath, Origin}> */
@@ -219,8 +234,53 @@ final class ServerSnippet
         return $upstream;
     }
 
-    private static function proxy(string $server, ServicePath $path, Origin $upstream): string
+    private static function webSocket(string $server, ServicePath $path, Origin $upstream, string $origin): string
     {
+        $address = $upstream->canonical();
+        $authority = explode('://', Origin::fromString($origin)->canonical())[1];
+        $canonical = str_replace('.', '\\.', $path->template);
+        if ($server === 'nginx') {
+            $tls = $upstream->scheme === 'https' ? "\n    proxy_ssl_server_name on;\n    proxy_ssl_verify on;" : '';
+
+            return <<<NGINX
+                location = $path->template {
+                    if (\$request_uri != "$path->template") { return 400; }
+                    if (\$request_method != GET) { return 400; }
+                    if (\$http_upgrade !~* "^websocket$") { return 400; }
+                    proxy_http_version 1.1;
+                    proxy_set_header Upgrade \$http_upgrade;
+                    proxy_set_header Connection "upgrade";
+                    proxy_set_header Host "$authority";
+                    proxy_set_header Forwarded "";
+                    proxy_set_header X-Forwarded-Host "";$tls
+                    proxy_pass $address;
+                }
+                NGINX;
+        }
+
+        $tls = $upstream->scheme === 'https' ? "SSLProxyEngine On\nSSLProxyVerify require\nSSLProxyCheckPeerName On\n" : '';
+
+        return <<<APACHE
+            RewriteEngine On
+            RewriteCond %{THE_REQUEST} "!^GET +$canonical " [OR]
+            RewriteCond %{HTTP:Upgrade} "!^websocket$" [NC]
+            RewriteRule "^$canonical$" - [R=400,L]
+            {$tls}ProxyPassMatch "^$canonical$" "$address" upgrade=websocket
+            <LocationMatch "^$canonical$">
+                ProxyPreserveHost On
+                ProxyAddHeaders Off
+                RequestHeader set Host "$authority"
+                RequestHeader unset Forwarded
+                RequestHeader unset X-Forwarded-Host
+            </LocationMatch>
+            APACHE;
+    }
+
+    private static function proxy(string $server, ServicePath $path, Origin $upstream, string $origin): string
+    {
+        if ($path->suffix === 'coap') {
+            return self::webSocket($server, $path, $upstream, $origin);
+        }
         $address = $upstream->canonical();
         $prefix = '/\.well-known/' . $path->suffix;
         $pattern = '^' . $prefix . '(?:/|$)';

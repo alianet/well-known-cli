@@ -177,6 +177,62 @@ final class RegistryCommandsTest extends TestCase
         }
     }
 
+    public function testCoapHasNoDocumentMode(): void
+    {
+        self::assertStringNotContainsString('"coap"', $this->runCli('init', '--full', '--format=json')[0]);
+        $config = sys_get_temp_dir() . '/coap-' . bin2hex(random_bytes(6)) . '.json';
+        try {
+            foreach (['static', 'dynamic'] as $mode) {
+                file_put_contents($config, json_encode(['endpoints' => ['coap' => ['enabled' => true, 'mode' => $mode]]], \JSON_THROW_ON_ERROR));
+                [, $error, $exit] = $this->runCli('validate', '--config=' . $config);
+                self::assertSame(2, $exit);
+                self::assertStringContainsString('external WebSocket server', $error);
+            }
+        } finally {
+            unlink($config);
+        }
+    }
+
+    public function testCoapDelegation(): void
+    {
+        $config = sys_get_temp_dir() . '/coap-' . bin2hex(random_bytes(6)) . '.json';
+        $services = $config . '.json';
+        try {
+            file_put_contents($config, '{}');
+            file_put_contents($services, '{"coap":"http://backend:8080"}');
+            $args = ['--config=' . $config, '--services=' . $services];
+            $host = '--origin=http://example.org';
+            foreach ([[], ['--capability']] as $options) {
+                self::assertStringContainsString('Sec-WebSocket-Protocol: coap', $this->runCli('describe', 'coap', ...$options)[0]);
+            }
+            [, $message, $exit] = $this->runCli('validate', $host, ...$args);
+            self::assertSame(0, $exit);
+            self::assertStringContainsString('Sec-WebSocket-Protocol: coap', $message);
+            foreach (['strict' => 0, 'development' => 0, 'testing' => 0] as $profile => $expected) {
+                self::assertSame($expected, $this->runCli('validate', '--origin=http://localhost:8080', '--validation-profile=' . $profile, ...$args)[2]);
+            }
+            foreach (['apache', 'nginx'] as $server) {
+                [$out, $error, $exit] = $this->runCli('server-config', $server, $host, ...$args);
+                self::assertSame(0, $exit, $error);
+                self::assertStringContainsString($server === 'apache' ? 'upgrade=websocket' : 'proxy_set_header Upgrade $http_upgrade', $out);
+                self::assertStringContainsString($server === 'apache' ? '/\.well-known/coap$' : 'location = /.well-known/coap {', $out);
+                self::assertStringContainsString('Host "example.org"', $out);
+                self::assertStringNotContainsString('coap(?:/', $out);
+                self::assertStringContainsString('http://backend:8080', $out);
+            }
+            self::assertSame(2, $this->runCli('render', 'coap', '--config=' . $config)[2]);
+            foreach (['http://EXAMPLE.org:80', 'https://backend/path', [], "http://backend\n", '-----BEGIN PRIVATE KEY-----'] as $invalid) {
+                file_put_contents($services, json_encode(['coap' => $invalid], \JSON_THROW_ON_ERROR));
+                [, $error, $exit] = $this->runCli('validate', $host, ...$args);
+                self::assertSame(2, $exit);
+                self::assertStringNotContainsString('PRIVATE KEY', $error);
+            }
+        } finally {
+            unlink($config);
+            unlink($services);
+        }
+    }
+
     public function testAshraeDelegation(): void
     {
         $config = sys_get_temp_dir() . '/ashrae-' . bin2hex(random_bytes(6)) . '.json';

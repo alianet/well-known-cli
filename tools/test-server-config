@@ -111,7 +111,7 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"est":"http://127.0.0.1:8090","cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"coap":"http://127.0.0.1:8091","est":"http://127.0.0.1:8090","cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 for profile in devices unknown; do
     mkdir -p "$fixture/backend/.well-known/cmp/p/$profile"
     printf 'cmp-route' > "$fixture/backend/.well-known/cmp/p/$profile/keyupdate"
@@ -227,6 +227,57 @@ check_server() {
 
     request_host=unrelated.example request 200 '/.well-known/est/item?host=unrelated.example'
     test "$(cat "$fixture/body")" = service-body
+    request 400 /.well-known/coap
+    request 400 /.well-known/coap?bad -H "Upgrade: websocket"
+    request 404 /.well-known/coap/child
+    # A single HTTP/1.1 handshake verifies forwarding without implementing CoAP.
+    cat > "$fixture/upgrade.php" <<'PHP'
+<?php
+declare(strict_types=1);
+
+$listener = stream_socket_server('tcp://127.0.0.1:8091');
+$context = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
+$socket = stream_socket_client('tls://127.0.0.1:8080', $errno, $error, 5, STREAM_CLIENT_CONNECT, $context);
+stream_set_timeout($socket, 5);
+fwrite($socket, "GET /.well-known/coap HTTP/1.1\r\nHost: example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+    . "Sec-WebSocket-Protocol: coap\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+$client = stream_socket_accept($listener, 5);
+stream_set_timeout($client, 5);
+$request = trim(fgets($client));
+$headers = [];
+while (($line = fgets($client)) !== false && trim($line) !== '') {
+    [$name, $value] = explode(':', $line, 2);
+    $headers[strtolower($name)] = trim($value);
+}
+if ($request !== 'GET /.well-known/coap HTTP/1.1'
+    || $headers['host'] !== getenv('PUBLIC_HOST')
+    || strtolower($headers['upgrade']) !== 'websocket'
+    || !str_contains(strtolower($headers['connection']), 'upgrade')
+    || $headers['sec-websocket-protocol'] !== 'coap'
+    || $headers['sec-websocket-version'] !== '13'
+    || $headers['sec-websocket-key'] !== 'dGhlIHNhbXBsZSBub25jZQ=='
+) {
+    fwrite($client, "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+    exit(1);
+}
+fwrite($client, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+    . "Sec-WebSocket-Protocol: coap\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n");
+$response = '';
+while (($line = fgets($socket)) !== false && trim($line) !== '') {
+    $response .= $line;
+}
+if (!str_starts_with($response, 'HTTP/1.1 101 ')
+    || !str_contains(strtolower($response), "sec-websocket-protocol: coap\r\n")
+    || !str_contains($response, 's3pPLMBiTxaQ9kYGzzhZRbK+xOo=')
+) {
+    throw new RuntimeException('Unexpected WebSocket handshake response.');
+}
+PHP
+    local authority=example.com
+    if [ "$public_port" != 443 ]; then authority="$authority:$public_port"; fi
+    docker run --rm --pull=never "${args[@]}" --network "container:$port_container" \
+        -e PUBLIC_HOST="$authority" --entrypoint php "$php_image" /test/upgrade.php
+
     # The static backend tests path delegation only. CMP method checks belong to the application.
     request 200 /.well-known/cmp/p/devices/keyupdate
     test "$(cat "$fixture/body")" = cmp-route

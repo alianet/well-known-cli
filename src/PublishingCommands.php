@@ -12,6 +12,7 @@ use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Document\ValidationIssue;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\Ashrae;
+use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
@@ -156,6 +157,9 @@ final class PublishingCommands
             (new ServerSnippet(services: $services))->withProfile($profile)->validateServices(
                 $origin ?? throw new InvalidArgumentException('Service validation requires --origin.'),
             );
+            if (isset($services['coap'])) {
+                $errors->writeln(Coap::NOTICE);
+            }
             if (isset($services['ashrae'])) {
                 $errors->writeln(Ashrae::NOTICE);
             }
@@ -247,6 +251,9 @@ final class PublishingCommands
     private function render(Configuration $configuration, InputInterface $input, OutputInterface $output): int
     {
         $id = $input->getArgument('id');
+        if ($id === 'coap' && class_exists(Coap::class)) {
+            throw new InvalidArgumentException(Coap::NOTICE);
+        }
         if (\is_string($id) && isset($configuration->routes[$id])) {
             throw new InvalidArgumentException('Redirects have no document body. Use server-config.');
         }

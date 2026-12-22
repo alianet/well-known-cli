@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate and delegate the CoAP WebSocket handshake on its exact path.
+
 - Validate and proxy CMP paths for configured certificate profiles.
 
 - Describe BRSKI and proxy only registered operations to a validated upstream.

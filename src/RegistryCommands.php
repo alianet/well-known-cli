@@ -9,6 +9,7 @@ use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
+use Alianet\WellKnown\Http\Coap;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -184,6 +185,9 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
+        if ($id === 'coap' && class_exists(Coap::class)) {
+            return Coap::NOTICE . ' Delegate the HTTP GET handshake via server-config --services.';
+        }
         if ($id === 'ashrae' && class_exists(Ashrae::class)) {
             return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
         }
