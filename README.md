@@ -52,6 +52,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/stun-key` | STUN key delivery over mutually authenticated HTTPS. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/stun-key.md) |
 | `/.well-known/tdmrep.json` | Text and data mining reservation rules. | L2 | C0 | Static | Fields | [Guide](docs/standards/tdmrep.json.md) |
 | `/.well-known/tpcd/grace-period.json` | Cookie grace period opt-out file (deprecated). | L2 | C0 | Static | Fields | [Guide](docs/standards/tpcd.md) |
+| `/.well-known/trust.txt` | JournalList publisher affiliations and disclosures. | L2 | C0 | Static | Fields | [Guide](docs/standards/trust.txt.md) |
 
 ### Authentication and identity
 
@@ -226,7 +227,7 @@ profiles to opt in to a distinct set of disabled entries.
 | --- | --- |
 | `identity` | `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
 | `matrix` | `matrix/client`, `matrix/server` |
-| `publishing` | `tdmrep.json` |
+| `publishing` | `tdmrep.json`, `trust.txt` |
 | `redirects` | `caldav`, `carddav`, `change-password` |
 
 ## Configuration adapter

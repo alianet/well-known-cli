@@ -37,6 +37,12 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
+    public function testInspectTrustTxt(): void
+    {
+        $line = 'belongto=https://Group.example.org/';
+        $this->checkFileBytes('trust.txt', $line . "\n", 'text/plain; charset=utf-8', ['records' => [$line]]);
+    }
+
     public function testInspectDntPolicy(): void
     {
         $body = file_get_contents(__DIR__ . '/Fixtures/dnt-policy-1.0.txt');
@@ -249,10 +255,16 @@ final class WizardCommandsTest extends TestCase
         return new ApplicationTester($application);
     }
 
-    private function checkFileBytes(string $id, string $body, string $type = 'application/json'): void
-    {
+    /** @param array<string, mixed>|null $fields */
+    private function checkFileBytes(
+        string $id,
+        string $body,
+        string $type = 'application/json',
+        ?array $fields = null,
+    ): void {
+        $fields ??= ['content' => $body, ...($type === 'text/plain' ? [] : ['mediaType' => $type])];
         file_put_contents($this->path, json_encode(['endpoints' => [$id => [
-            'enabled' => true, 'content' => $body, ...($type === 'text/plain' ? [] : ['mediaType' => $type]),
+            'enabled' => true, ...$fields,
         ]]], \JSON_THROW_ON_ERROR));
         foreach ([$body, $body . ' '] as $code => $bytes) {
             $tester = $this->tester(new Inspector(

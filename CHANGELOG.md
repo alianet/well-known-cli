@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include trust.txt in the publishing profile and static publishing commands.
+
 - Include dnt-policy.txt in the website profile and static publishing commands.
 
 - Validate and proxy the STUN key service over mutually authenticated HTTPS.

@@ -38,6 +38,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/stun-key',
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
+            '/public/.well-known/trust.txt',
             '/public/.well-known/dnt-policy.txt',
             '/public/.well-known/mud',
             '/public/.well-known/privacy-sandbox-attestations.json',
@@ -93,6 +94,29 @@ final class PublishingCommandsTest extends TestCase
     {
         $body = (string) file_get_contents(__DIR__ . '/attestations.json');
         $this->checkFile('privacy-sandbox-attestations.json', 'deprecated', $body . "\r\n");
+    }
+
+    public function testTrustTxt(): void
+    {
+        $id = 'trust.txt';
+        $line = 'member=https://News.example.org/A?x=y';
+        self::assertStringContainsString($id, $this->runCli('init', '--profile=publishing', '--format=json')[0]);
+        self::assertStringContainsString('provisional', $this->runCli('describe', $id)[0]);
+        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'records' => [$line]]]);
+        $host = '--origin=https://example.com';
+        self::assertSame(0, $this->runCli('validate', $config, $host)[2]);
+        self::assertSame([$line . "\n", '', 0], $this->runCli('render', $id, $config));
+        self::assertSame(0, $this->publish('generate')[2]);
+        self::assertSame($line . "\n", file_get_contents($this->root . '/public/.well-known/' . $id));
+        foreach (['nginx', 'apache'] as $server) {
+            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
+            self::assertSame(0, $code, $errors);
+            self::assertStringContainsString('text/plain', $snippet);
+        }
+        $this->configure([$id => ['enabled' => true, 'records' => ['contact=-----BEGIN PRIVATE KEY-----']]]);
+        [$output, $errors, $code] = $this->runCli('render', $id, $config);
+        self::assertNotSame(0, $code);
+        self::assertStringNotContainsString('PRIVATE KEY', $output . $errors);
     }
 
     public function testDntPolicy(): void
