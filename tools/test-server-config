@@ -111,18 +111,20 @@ PHP
 php_fixture /test/dynamic.php "$origin" > "$fixture/dynamic.json"
 
 cli generate --output=/test/public --state-dir=/test/state
-printf '%s' '{"cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":"http://127.0.0.1:8090","cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
+printf '%s' '{"cyclic-trigger":"http://127.0.0.1:8090","coap":"http://127.0.0.1:8091","est":{"upstream":"http://127.0.0.1:8090","labels":["devices"]},"cmp":{"upstream":"http://127.0.0.1:8090","profiles":["devices"]}}' > "$fixture/services.json"
 mkdir -p "$fixture/backend/.well-known/cyclic-trigger"
 printf trigger-route > "$fixture/backend/.well-known/cyclic-trigger/go"
 printf unexpected > "$fixture/backend/.well-known/cyclic-trigger/other"
 for profile in devices unknown; do
+    mkdir -p "$fixture/backend/.well-known/est/$profile"
+    printf est-route > "$fixture/backend/.well-known/est/$profile/cacerts"
     mkdir -p "$fixture/backend/.well-known/cmp/p/$profile"
     printf 'cmp-route' > "$fixture/backend/.well-known/cmp/p/$profile/keyupdate"
 done
 mkdir -p "$fixture/backend/.well-known/est"
 printf 'service-body' > "$fixture/backend/.well-known/est/item"
 for server in apache nginx; do
-    cli server-config "$server" --services=/test/services.json --legacy-security-redirect > "$fixture/$server-snippet.conf"
+    cli server-config "$server" --validation-profile=testing --services=/test/services.json --legacy-security-redirect > "$fixture/$server-snippet.conf"
 done
 
 apache_root=/usr/local/apache2
@@ -228,8 +230,10 @@ check_server() {
         return 1
     fi
 
-    request_host=unrelated.example request 200 '/.well-known/est/item?host=unrelated.example'
-    test "$(cat "$fixture/body")" = service-body
+    request_host=unrelated.example request 200 "/.well-known/est/devices/cacerts?host=unrelated.example"
+    test "$(cat "$fixture/body")" = est-route
+    request 404 /.well-known/est/unknown/cacerts
+    request 404 /.well-known/est/item
     request 400 /.well-known/coap
     request 400 /.well-known/coap?bad -H "Upgrade: websocket"
     request 404 /.well-known/coap/child
@@ -290,7 +294,8 @@ PHP
     test "$(cat "$fixture/body")" = cmp-route
     request 404 /.well-known/cmp/p/unknown/keyupdate
     request 400 /.well-known/cmp/p/%64evices/keyupdate
-    request 400 /.well-known/est/%2569tem
+    request 404 /.well-known/est/%2569tem
+    request 400 /.well-known/est/devices/%63acerts
     request 404 /.well-known/est-other/item
     request 200 /.well-known/security.txt
     cmp "$fixture/body" "$fixture/public/.well-known/security.txt"

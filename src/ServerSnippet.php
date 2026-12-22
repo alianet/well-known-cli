@@ -18,6 +18,7 @@ use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\CyclicTrigger;
 use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
+use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -95,6 +96,10 @@ final class ServerSnippet
                 $proxies[] = self::coapProxy($origin, $target);
                 continue;
             }
+            if ($suffix === 'est') {
+                array_push($proxies, ...$this->estProxies($origin, $target));
+                continue;
+            }
             if ($suffix === 'cmp') {
                 array_push($proxies, ...self::cmpProxies($origin, $target));
                 continue;
@@ -156,6 +161,23 @@ final class ServerSnippet
     }
 
     /** @return list<array{ServicePath, Origin}> */
+    private function estProxies(string $origin, mixed $target): array
+    {
+        if (!class_exists(Est::class)) {
+            throw new InvalidArgumentException('EST delegation requires compatible Core.');
+        }
+        $settings = \is_array($target) ? $target : ['upstream' => $target];
+        if (array_diff(array_keys($settings), ['upstream', 'labels']) !== []) {
+            throw new InvalidArgumentException('Unexpected EST service option.');
+        }
+        $upstream = self::upstream($settings['upstream'] ?? null, $origin);
+        $this->checkTransport($origin, $upstream, Est::class);
+        $paths = Est::paths(\array_key_exists('labels', $settings) ? $settings['labels'] : []);
+
+        return array_map(static fn(ServicePath $path): array => [$path, $upstream], $paths);
+    }
+
+    /** @return list<array{ServicePath, Origin}> */
     private static function cmpProxies(string $origin, mixed $target): array
     {
         if (!class_exists(Cmp::class)) {
@@ -178,14 +200,20 @@ final class ServerSnippet
             throw new InvalidArgumentException('BRSKI delegation requires compatible Core.');
         }
         $upstream = self::upstream($target, $origin);
+        $this->checkTransport($origin, $upstream, Brski::class);
+
+        return array_map(static fn(ServicePath $path): array => [$path, $upstream], Brski::paths());
+    }
+
+    /** @param class-string<Est|Brski> $service */
+    private function checkTransport(string $origin, Origin $upstream, string $service): void
+    {
         foreach ([Origin::fromString($origin), $upstream] as $host) {
-            $issue = Brski::originIssue($host, $this->profile);
+            $issue = $service::originIssue($host, $this->profile);
             if ($issue?->severity === Severity::Error) {
                 throw new InvalidArgumentException($issue->message);
             }
         }
-
-        return array_map(static fn(ServicePath $path): array => [$path, $upstream], Brski::paths());
     }
 
     private function ashraePath(string $origin): ServicePath

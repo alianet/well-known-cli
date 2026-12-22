@@ -92,7 +92,7 @@ With Core's service API, add `--services=services.json` to `server-config apache
 or `server-config nginx`. Keep the normal `--config` and `--origin` options.
 For service-only hosting use `{}` as the document configuration. The separate
 operator file maps reserved suffixes to fixed upstream origins, for example
-`{"est":"http://backend:8080"}` on an isolated local network. Only configured
+`{"est":"https://backend:8443"}` on an isolated local network. Only configured
 namespaces are proxied. The CLI makes no upstream connection.
 
 Use a trusted destination. Paths, userinfo, variables, query strings, fragments

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate and proxy exact EST operation paths with optional CA labels.
+
 - Describe EDHOC and reject HTTP proxy and document settings.
 
 - Describe DOTS and reject HTTP publication and proxy settings.

@@ -84,7 +84,7 @@ final class ServerSnippetTest extends TestCase
         $services = $config . '.json';
         try {
             file_put_contents($config, '{}');
-            file_put_contents($services, '{"est":"http://backend:8080"}');
+            file_put_contents($services, '{"est":"https://backend:8080"}');
             foreach (['nginx', 'apache'] as $server) {
                 $tester = new CommandTester(new ServerCommand());
                 self::assertSame(0, $tester->execute([
@@ -94,10 +94,10 @@ final class ServerSnippetTest extends TestCase
                     '--origin' => 'https://example.com',
                 ]));
                 $snippet = $tester->getDisplay();
-                self::assertStringContainsString('http://backend:8080', $snippet);
-                self::assertStringContainsString('/est(?:/', $snippet);
+                self::assertStringContainsString('https://backend:8080', $snippet);
+                self::assertStringContainsString('/est/cacerts$', $snippet);
                 self::assertStringNotContainsString('$http_host', $snippet);
-                self::assertStringContainsString('acme-challenge|est|pki-validation', $snippet);
+                self::assertStringContainsString('acme-challenge|pki-validation', $snippet);
                 self::assertStringNotContainsString('mercure', $snippet);
             }
         } finally {
@@ -115,11 +115,11 @@ final class ServerSnippetTest extends TestCase
         $snippet = new ServerSnippet(services: $services);
         foreach (['nginx', 'apache'] as $server) {
             $output = $snippet->render($server, $plan);
-            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap', 'coap-eap', 'cyclic-trigger', 'dots', 'edhoc'])), $output);
+            self::assertStringContainsString(implode('|', array_diff(ServicePath::SUFFIXES, ['appspecific', 'ashrae', 'brski', 'cmp', 'coap', 'coap-eap', 'cyclic-trigger', 'dots', 'edhoc', 'est'])), $output);
             self::assertStringNotContainsString('coap-eap', $output);
             self::assertStringNotContainsString('/dots', $output);
             self::assertStringNotContainsString('/edhoc', $output);
-            self::assertSame(41, substr_count($output, 'https://backend.example'));
+            self::assertSame(44, substr_count($output, 'https://backend.example'));
         }
     }
 
