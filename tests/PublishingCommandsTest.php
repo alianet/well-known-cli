@@ -25,6 +25,7 @@ final class PublishingCommandsTest extends TestCase
     protected function tearDown(): void
     {
         $files = [
+            '/public/.well-known/ashrae',
             '/public/.well-known/acme-challenge/token',
             '/public/.well-known/appspecific/com.example',
             '/public/.well-known/gpc.json',
@@ -216,6 +217,7 @@ final class PublishingCommandsTest extends TestCase
         $manifest = $this->root . '/state/manifest.json';
         self::assertTrue(mkdir($public . '/acme-challenge'));
         self::assertTrue(mkdir($public . '/appspecific'));
+        file_put_contents($public . '/ashrae', 'external');
         file_put_contents($public . '/appspecific/com.example', 'owned');
         file_put_contents($public . '/acme-challenge/token', 'external');
         $this->configure(['gpc.json' => $gpc]);
@@ -243,6 +245,7 @@ final class PublishingCommandsTest extends TestCase
         self::assertSame(["remove .well-known/security.txt\n", '', 0], $this->publish('clean'));
         self::assertFileDoesNotExist($public . '/security.txt');
         self::assertFileExists($public . '/gpc.json');
+        self::assertSame('external', file_get_contents($public . '/ashrae'));
         self::assertSame('external', file_get_contents($public . '/acme-challenge/token'));
         self::assertSame('owned', file_get_contents($public . '/appspecific/com.example'));
     }

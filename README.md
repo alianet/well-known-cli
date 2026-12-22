@@ -97,6 +97,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | --- | --- | --- | --- | --- | --- | --- |
 | `/.well-known/agent-card.json` | Agent-to-Agent discovery metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/agent-card.json.md) |
 | `/.well-known/api-catalog` | JSON Linkset with a catalog Link on GET and HEAD in dynamic and generated Apache/Nginx hosting. | L2 | C0 | Static | Fields | [Guide](docs/standards/api-catalog.md) |
+| `/.well-known/ashrae` | BACnet/WS server discovery. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/ashrae.md) |
 
 ### Open source and funding
 

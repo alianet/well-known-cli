@@ -7,6 +7,7 @@ namespace Alianet\WellKnownCli;
 use Alianet\WellKnown\Capability\ResourceCapability;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Standard;
+use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use InvalidArgumentException;
@@ -182,6 +183,9 @@ final class RegistryCommands
 
     private static function requirement(string $id): ?string
     {
+        if ($id === 'ashrae' && class_exists(Ashrae::class)) {
+            return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
+        }
         if ($id === 'appspecific') {
             return 'Map each lowercase reverse DNS name to an application provider via server-config --services.';
         }

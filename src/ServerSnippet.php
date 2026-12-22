@@ -10,6 +10,7 @@ use Alianet\WellKnown\Document\Severity;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\AcmeChallenge;
 use Alianet\WellKnown\Http\AppSpecific;
+use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -85,6 +86,10 @@ final class ServerSnippet
             if (!class_exists(ServicePath::class)) {
                 throw new InvalidArgumentException('Expected a supported service suffix.');
             }
+            if ($suffix === 'ashrae') {
+                $proxies[] = [$this->ashraePath($origin), self::upstream($target, $origin)];
+                continue;
+            }
             if ($suffix !== 'appspecific') {
                 $proxies[] = [new ServicePath($suffix), self::upstream($target, $origin)];
                 continue;
@@ -93,6 +98,24 @@ final class ServerSnippet
         }
 
         return $proxies;
+    }
+
+    private function ashraePath(string $origin): ServicePath
+    {
+        if (!class_exists(Ashrae::class)) {
+            throw new InvalidArgumentException('BACnet/WS discovery requires compatible Core.');
+        }
+        $issue = Ashrae::originIssue(Origin::fromString($origin), $this->profile);
+        if ($issue?->severity === Severity::Error) {
+            throw new InvalidArgumentException($issue->message);
+        }
+
+        return Ashrae::path();
+    }
+
+    private static function exact(ServicePath $path): bool
+    {
+        return $path->segments !== [] || $path->suffix === 'ashrae';
     }
 
     /** @return list<array{ServicePath, Origin}> */
@@ -130,7 +153,7 @@ final class ServerSnippet
         $proxied = [];
         $exact = '';
         foreach ($proxies as [$path]) {
-            if ($path->segments === []) {
+            if (!self::exact($path)) {
                 $proxied[] = $path->suffix;
             } elseif (preg_match('~^' . self::UNSAFE_SEGMENT . '~D', basename($path->template)) === 1) {
                 $exact .= '(?!' . str_replace('.', '\\.', $path->template) . '$)';
@@ -160,7 +183,7 @@ final class ServerSnippet
         $pattern = '^' . $prefix . '(?:/|$)';
         $canonical = $prefix . '(?:/(?!\.(?:/|[? ]|$))(?![^/? ]*\.\.)[A-Za-z0-9._~-]+)*';
         $match = '^(/\.well-known/' . $path->suffix . '(?:/[A-Za-z0-9._~-]+)*)$';
-        if ($path->segments !== []) {
+        if (self::exact($path)) {
             $canonical = str_replace('.', '\\.', $path->template);
             $pattern = '^' . $canonical . '$';
             $match = '^(' . $canonical . ')$';

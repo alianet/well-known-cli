@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe external BACnet/WS discovery and validate and proxy its exact path.
+
 - Describe appspecific and validate and proxy individual reverse DNS file names.
 
 - Describe ACME HTTP-01 and validate service proxy targets with `validate --services`.

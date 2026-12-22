@@ -185,6 +185,7 @@ final class WizardCommandsTest extends TestCase
             self::assertSame($result === 'ok' ? 0 : 1, $tester->run($args));
             self::assertStringContainsString('"result":"' . $result . '"', $tester->getDisplay());
             self::assertStringNotContainsString('acme-challenge', $tester->getDisplay());
+            self::assertStringNotContainsString('ashrae', $tester->getDisplay());
             self::assertStringNotContainsString('appspecific', $tester->getDisplay());
             self::assertStringNotContainsString('/dav', $tester->getDisplay());
         }
