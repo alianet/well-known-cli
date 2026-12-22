@@ -489,6 +489,11 @@ final class RegistryCommandsTest extends TestCase
         $this->assertDescriptionOnly('dots', 'DDoS mitigation', 'external CoAP signal channel');
     }
 
+    public function testRdIsDescriptionOnly(): void
+    {
+        $this->assertDescriptionOnly('rd', '/.well-known/rd{?ep,d,lt,extra-attrs*}', 'excludes HTTP for simple registration');
+    }
+
     public function testEdhocIsDescriptionOnly(): void
     {
         $this->assertDescriptionOnly('edhoc', 'CoAP POST', 'external CoAP service');
@@ -809,7 +814,7 @@ final class RegistryCommandsTest extends TestCase
 
     private function assertDescriptionOnly(string $id, string $detail, string $reason): void
     {
-        self::assertStringNotContainsString($id, $this->runCli('init', '--full', '--format=json')[0]);
+        self::assertStringNotContainsString('"' . $id . '"', $this->runCli('init', '--full', '--format=json')[0]);
         foreach ([[], ['--capability']] as $options) {
             self::assertStringContainsString($detail, $this->runCli('describe', $id, ...$options)[0]);
         }

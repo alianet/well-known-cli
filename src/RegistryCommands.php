@@ -10,9 +10,6 @@ use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Coap;
-use Alianet\WellKnown\Http\CoapEap;
-use Alianet\WellKnown\Http\Dots;
-use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Registry\Entry;
@@ -196,22 +193,13 @@ final class RegistryCommands
         if ($id === 'masque' && class_exists(Masque::class)) {
             return Masque::NOTICE . ' Delegate HTTP/1.1 via server-config --services.';
         }
-        if ($id === 'dots' && class_exists(Dots::class)) {
-            return Dots::NOTICE;
-        }
-        if ($id === 'edhoc' && class_exists(Edhoc::class)) {
-            return Edhoc::NOTICE;
-        }
-        if ($id === 'coap-eap' && class_exists(CoapEap::class)) {
-            return CoapEap::NOTICE;
-        }
         if ($id === 'coap' && class_exists(Coap::class)) {
             return Coap::NOTICE . ' Delegate the HTTP GET handshake via server-config --services.';
         }
         if ($id === 'ashrae' && class_exists(Ashrae::class)) {
             return Ashrae::NOTICE . ' Delegate GET via server-config --services.';
         }
-        return self::providerRequirement($id);
+        return CoapOnly::notice($id) ?? self::providerRequirement($id);
     }
 
     private static function providerRequirement(string $id): ?string

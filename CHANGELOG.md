@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe CoRE Resource Directory simple registration and reject HTTP proxies for `rd`.
+
 - Describe, validate and proxy individual pki-validation filenames.
 
 - Describe, validate and proxy canonical RFC 6920 object names.

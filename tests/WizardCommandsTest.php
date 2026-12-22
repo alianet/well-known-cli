@@ -192,6 +192,7 @@ final class WizardCommandsTest extends TestCase
             self::assertStringNotContainsString('cyclic-trigger', $tester->getDisplay());
             self::assertStringNotContainsString('/dots', $tester->getDisplay());
             self::assertStringNotContainsString('/edhoc', $tester->getDisplay());
+            self::assertStringNotContainsString('/rd', $tester->getDisplay());
             self::assertStringNotContainsString('/est', $tester->getDisplay());
             self::assertStringNotContainsString('/genid', $tester->getDisplay());
             self::assertStringNotContainsString('/pki-validation', $tester->getDisplay());

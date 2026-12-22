@@ -30,6 +30,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/coap-eap',
             '/public/.well-known/dots',
             '/public/.well-known/edhoc',
+            '/public/.well-known/rd',
             '/public/.well-known/est',
             '/public/.well-known/genid',
             '/public/.well-known/ni',
@@ -239,6 +240,7 @@ final class PublishingCommandsTest extends TestCase
         file_put_contents($public . '/coap-eap', 'external');
         file_put_contents($public . '/dots', 'external');
         file_put_contents($public . '/edhoc', 'external');
+        file_put_contents($public . '/rd', 'external');
         file_put_contents($public . '/est', 'external');
         file_put_contents($public . '/genid', 'external');
         file_put_contents($public . '/ni', 'external');
@@ -284,6 +286,7 @@ final class PublishingCommandsTest extends TestCase
         self::assertSame('external', file_get_contents($public . '/coap-eap'));
         self::assertSame('external', file_get_contents($public . '/dots'));
         self::assertSame('external', file_get_contents($public . '/edhoc'));
+        self::assertSame('external', file_get_contents($public . '/rd'));
         self::assertSame('external', file_get_contents($public . '/est'));
         self::assertSame('external', file_get_contents($public . '/genid'));
         self::assertSame('external', file_get_contents($public . '/ni'));

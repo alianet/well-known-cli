@@ -13,9 +13,6 @@ use Alianet\WellKnown\Document\ValidationIssue;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Coap;
-use Alianet\WellKnown\Http\CoapEap;
-use Alianet\WellKnown\Http\Dots;
-use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Masque;
 use Alianet\WellKnown\Http\Mercure;
 use Alianet\WellKnown\Http\Origin;
@@ -256,22 +253,24 @@ final class PublishingCommands
     private function render(Configuration $configuration, InputInterface $input, OutputInterface $output): int
     {
         $id = $input->getArgument('id');
-        $external = \is_string($id) ? [
+        if (!\is_string($id)) {
+            throw new InvalidArgumentException('Select a configured and enabled endpoint.');
+        }
+        $external = [
             'mercure' => Mercure::class,
             'masque' => Masque::class,
-            'dots' => Dots::class,
-            'edhoc' => Edhoc::class,
-            'coap-eap' => CoapEap::class,
             'coap' => Coap::class,
-        ][$id] ?? null : null;
-        if ($external !== null && class_exists($external)) {
-            throw new InvalidArgumentException($external::NOTICE);
+        ][$id] ?? null;
+        $notice = $external !== null && class_exists($external) ? $external::NOTICE : CoapOnly::notice($id);
+        if ($notice !== null) {
+            throw new InvalidArgumentException($notice);
         }
-        if (\is_string($id) && isset($configuration->routes[$id])) {
+
+        if (isset($configuration->routes[$id])) {
             throw new InvalidArgumentException('Redirects have no document body. Use server-config.');
         }
 
-        if (!\is_string($id) || !isset($configuration->documents[$id])) {
+        if (!isset($configuration->documents[$id])) {
             throw new InvalidArgumentException('Select a configured and enabled endpoint.');
         }
 

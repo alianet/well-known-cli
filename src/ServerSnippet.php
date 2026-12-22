@@ -14,10 +14,7 @@ use Alianet\WellKnown\Http\Ashrae;
 use Alianet\WellKnown\Http\Brski;
 use Alianet\WellKnown\Http\Cmp;
 use Alianet\WellKnown\Http\Coap;
-use Alianet\WellKnown\Http\CoapEap;
 use Alianet\WellKnown\Http\CyclicTrigger;
-use Alianet\WellKnown\Http\Dots;
-use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnown\Http\Genid;
 use Alianet\WellKnown\Http\Hoba;
@@ -198,14 +195,9 @@ final class ServerSnippet
         if (!class_exists(ServicePath::class)) {
             throw new InvalidArgumentException('Expected a supported service suffix.');
         }
-        if ($suffix === 'dots') {
-            throw new InvalidArgumentException(class_exists(Dots::class) ? Dots::NOTICE : 'DOTS cannot use an HTTP proxy.');
-        }
-        if ($suffix === 'edhoc') {
-            throw new InvalidArgumentException(class_exists(Edhoc::class) ? Edhoc::NOTICE : 'EDHOC cannot use an HTTP proxy.');
-        }
-        if ($suffix === 'coap-eap') {
-            throw new InvalidArgumentException(class_exists(CoapEap::class) ? CoapEap::NOTICE : 'CoAP-EAP cannot use an HTTP proxy.');
+        $notice = CoapOnly::notice($suffix);
+        if ($notice !== null) {
+            throw new InvalidArgumentException($notice);
         }
     }
 
