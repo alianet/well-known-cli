@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Describe, validate and proxy the three HOBA POST operations.
+
 - Describe, validate and proxy single-segment genid lookups.
 
 - Validate and proxy exact EST operation paths with optional CA labels.

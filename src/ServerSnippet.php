@@ -20,6 +20,7 @@ use Alianet\WellKnown\Http\Dots;
 use Alianet\WellKnown\Http\Edhoc;
 use Alianet\WellKnown\Http\Est;
 use Alianet\WellKnown\Http\Genid;
+use Alianet\WellKnown\Http\Hoba;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\Http\ServicePath;
@@ -28,6 +29,7 @@ use InvalidArgumentException;
 
 final class ServerSnippet
 {
+    private const array OPERATION_SERVICES = ['brski' => Brski::class, 'hoba' => Hoba::class];
     private const string UNSAFE_SEGMENT
         = '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$)';
 
@@ -105,8 +107,8 @@ final class ServerSnippet
                 array_push($proxies, ...self::cmpProxies($origin, $target));
                 continue;
             }
-            if ($suffix === 'brski') {
-                array_push($proxies, ...$this->brskiProxies($origin, $target));
+            if (isset(self::OPERATION_SERVICES[$suffix])) {
+                array_push($proxies, ...$this->operationProxies($origin, $target, self::OPERATION_SERVICES[$suffix]));
                 continue;
             }
             if ($suffix === 'ashrae') {
@@ -201,19 +203,22 @@ final class ServerSnippet
         return array_map(static fn(ServicePath $path): array => [$path, $upstream], $paths);
     }
 
-    /** @return list<array{ServicePath, Origin}> */
-    private function brskiProxies(string $origin, mixed $target): array
+    /**
+     * @param class-string<Brski|Hoba> $service
+     * @return list<array{ServicePath, Origin}>
+     */
+    private function operationProxies(string $origin, mixed $target, string $service): array
     {
-        if (!class_exists(Brski::class)) {
-            throw new InvalidArgumentException('BRSKI delegation requires compatible Core.');
+        if (!class_exists($service)) {
+            throw new InvalidArgumentException(($service === Hoba::class ? 'HOBA' : 'BRSKI') . ' delegation requires compatible Core.');
         }
         $upstream = self::upstream($target, $origin);
-        $this->checkTransport($origin, $upstream, Brski::class);
+        $this->checkTransport($origin, $upstream, $service);
 
-        return array_map(static fn(ServicePath $path): array => [$path, $upstream], Brski::paths());
+        return array_map(static fn(ServicePath $path): array => [$path, $upstream], $service::paths());
     }
 
-    /** @param class-string<Est|Brski> $service */
+    /** @param class-string<Est|Brski|Hoba> $service */
     private function checkTransport(string $origin, Origin $upstream, string $service): void
     {
         foreach ([Origin::fromString($origin), $upstream] as $host) {

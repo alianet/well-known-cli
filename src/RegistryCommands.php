@@ -211,6 +211,10 @@ final class RegistryCommands
         if ($id === 'cyclic-trigger') {
             return 'Proxy POST {} (application/json) to an application provider via server-config --services. Check fault even on HTTP 200.';
         }
+        if ($id === 'hoba') {
+            return 'Proxy HOBA POST register, logout and getchal via server-config --services to an HTTPS application provider. '
+                . 'Registration uses application/x-www-form-urlencoded with pub. Never cache challenges.';
+        }
         if ($id === 'est') {
             return 'Proxy EST via server-config --services to an HTTPS application provider. GET/HEAD cacerts and csrattrs, '
                 . 'POST simpleenroll and simplereenroll (application/pkcs10). Optional CA labels. CoAP is external.';
