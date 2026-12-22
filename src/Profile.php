@@ -30,7 +30,7 @@ enum Profile: string
         self::Matrix->value => ['matrix/client', 'matrix/server'],
         self::Publishing->value => ['tdmrep.json'],
         self::Website->value => ['security.txt', 'gpc.json'],
-        self::Security->value => ['security.txt', 'http-opportunistic'],
+        self::Security->value => ['security.txt', 'http-opportunistic', 'mud'],
         self::Mobile->value => ['apple-app-site-association', 'assetlinks.json'],
         self::Mail->value => ['mta-sts.txt'],
         self::Api->value => [

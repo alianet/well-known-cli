@@ -38,6 +38,7 @@ $endpoints = [
     'caldav' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/dav/calendar'],
     'carddav' => ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://dav.example.org/contacts?x=1&y=2'],
     'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/account/password'],
+    'mud' => ['enabled' => true, 'mediaType' => 'application/mud+json', 'content' => '{}'],
     'security.txt' => [
         'enabled' => true,
         'contact' => ['mailto:security@example.com'],
@@ -457,6 +458,10 @@ PHP
     request 404 /.well-known/est/%2569tem
     request 400 /.well-known/est/devices/%63acerts
     request 404 /.well-known/est-other/item
+    request 200 /.well-known/mud
+    cmp "$fixture/body" "$fixture/public/.well-known/mud"
+    grep -Fiqx "Content-Type: application/mud+json"$'\r' "$fixture/headers"
+    request 404 /.well-known/mud/v1
     request 200 /.well-known/security.txt
     cmp "$fixture/body" "$fixture/public/.well-known/security.txt"
     grep -Eiq $'^Content-Type: text/plain; charset=utf-8\r$' "$fixture/headers"
@@ -498,7 +503,7 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
-                 'oauth-protected-resource'):
+                 'mud', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

@@ -30,6 +30,22 @@ final class WizardCommandsTest extends TestCase
         unlink($this->path);
     }
 
+    public function testInspectMudFile(): void
+    {
+        file_put_contents($this->path, '{"endpoints":{"mud":{"enabled":true,"mediaType":"application/mud+json","content":"{}"}}}');
+        foreach (['application/mud+json' => 0, 'application/json' => 1] as $type => $code) {
+            $tester = $this->tester(new Inspector(
+                static fn(): array => ['93.184.216.34'],
+                static fn(): Response => new Response(200, ['content-type' => [$type], 'cache-control' => ['no-store']], '{}'),
+            ));
+            self::assertSame($code, $tester->run([
+                'command' => 'inspect', 'origin' => 'https://example.com', '--config' => $this->path,
+                '--format' => 'json', '--configured-only' => true,
+            ]));
+            self::assertStringContainsString($code === 0 ? '"result":"ok"' : '"result":"mime_mismatch"', $tester->getDisplay());
+        }
+    }
+
     public function testMissingOptionalDoesNotFailInspection(): void
     {
         $tester = $this->tester(new Inspector(
