@@ -22,7 +22,7 @@ final class ServerCommand extends Command
     {
         parent::__construct('server-config');
 
-        $this->setDescription('Print a virtual host snippet for enabled static endpoints.')
+        $this->setDescription('Print a virtual host snippet for documents and redirects.')
             ->addArgument('server', InputArgument::REQUIRED, 'apache or nginx')
             ->addOption('config', null, InputOption::VALUE_REQUIRED, 'Path to the local configuration file.')
             ->addOption('origin', null, InputOption::VALUE_REQUIRED, 'Configured public origin for the publication.')
@@ -54,7 +54,7 @@ final class ServerCommand extends Command
 
             $configuration = Configuration::fromArray((new ConfigurationLoader())->load($config));
             $plan = PublicationPlan::fromConfiguration($configuration, $origin, profile: $validationProfile);
-            $snippet = (new ServerSnippet())->render(
+            $snippet = (new ServerSnippet(PublicationChecks::redirects($configuration, $origin, $validationProfile)))->render(
                 $server,
                 $plan,
                 $input->getOption('legacy-security-redirect') === true,

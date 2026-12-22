@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Configure, validate and inspect CalDAV, CardDAV and change-password redirects
+  with Core's new route configuration API. Generate Apache and Nginx rules.
+- Show implementation levels, modes and paths alongside registry metadata.
+  Suggest `--capability` for concrete-only IDs and explain WebFinger hosting.
+- Add identity, matrix, publishing and redirects profiles while preserving
+  existing named selections.
+- Inspect deployments in batches of 32 with a 10-second budget each.
+  Cache-Control, CORS, Link and redirect mismatches now fail inspection.
+
 ## 0.1.0 — 2026-12-18
 
 - Report the installed Composer package version with `--version`.

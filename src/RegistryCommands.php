@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli;
 
+use Alianet\WellKnown\Capability\ResourceCapability;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Registry\Entry;
@@ -20,6 +21,11 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 final class RegistryCommands
 {
+    /**
+     * @var array<string, list<ResourceCapability>>
+     */
+    private array $resources = [];
+
     public function register(Application $application): void
     {
         $commands = new ListCommand();
@@ -31,7 +37,7 @@ final class RegistryCommands
                 ->addOption('capability', null, InputOption::VALUE_NONE, 'Look up a concrete resource ID.'),
             $this->command('search', 'Search catalog suffixes.', 'term'),
             $this->command('init', 'Print a disabled configuration or its JSON Schema.')
-                ->addOption('full', null, InputOption::VALUE_NONE, 'Include every static document definition.')
+                ->addOption('full', null, InputOption::VALUE_NONE, 'Include all configurable documents and redirects.')
                 ->addOption('profile', null, InputOption::VALUE_REQUIRED, 'Use a named profile.')
                 ->addOption('schema', null, InputOption::VALUE_NONE, 'Print the disabled template schema.')
                 ->addOption('authoring-schema', null, InputOption::VALUE_NONE, 'Print the editable authoring schema.'),
@@ -95,6 +101,22 @@ final class RegistryCommands
             return self::json(array_map($this->row(...), $entries));
         }
 
+        if ($name === 'list') {
+            $lines = [];
+            foreach ($entries as $entry) {
+                $row = $this->row($entry);
+                $lines[] = implode("\t", [
+                    $entry->suffix,
+                    $row['implementationLevel'],
+                    implode(', ', $row['corePublicationModes']),
+                    implode(', ', $row['basePaths']),
+                    $row['applicationRequirement'] ?? '',
+                ]);
+            }
+
+            return implode("\n", $lines) . "\n";
+        }
+
         return $entries === [] ? '' : implode("\n", array_column($entries, 'suffix')) . "\n";
     }
 
@@ -103,6 +125,10 @@ final class RegistryCommands
         self::checkFormat($format, 'text', 'json');
         $entry = \is_string($id) ? $registry->get($id) : null;
         if ($entry === null) {
+            if (\is_string($id) && ResourceCatalog::get($id) !== null) {
+                throw new InvalidArgumentException('Unknown catalog suffix. Try describe ' . $id . ' --capability.');
+            }
+
             throw new InvalidArgumentException('Unknown catalog suffix.');
         }
 
@@ -119,6 +145,7 @@ final class RegistryCommands
 
         return self::describeRow([
             'id' => $capability->id,
+            'applicationRequirement' => self::requirement($capability->id),
             'basePath' => $capability->basePath,
             'pathStrategy' => $capability->pathStrategy->value,
             'classification' => $capability->classification,
@@ -153,12 +180,39 @@ final class RegistryCommands
         return implode("\n", $lines) . "\n";
     }
 
-    /** @return array<string, string|null> */
+    private static function requirement(string $id): ?string
+    {
+        return $id === 'webfinger' ? 'WebFinger requires an application provider for resource queries.' : null;
+    }
+
+    /**
+     * @return array{implementationLevel: string, corePublicationModes: list<string>, basePaths: list<string>,
+     *     applicationRequirement: ?string, ...<string, string|null>}
+     */
     private function row(Entry $entry): array
     {
         $definition = Standard::tryFrom($entry->suffix);
 
+        $paths = [];
+        $modes = [];
+        $level = Entry::SUPPORT_LEVEL;
+        if ($this->resources === []) {
+            foreach (ResourceCatalog::all() as $resource) {
+                $this->resources[$resource->registrationSuffix ?? $resource->id][] = $resource;
+            }
+        }
+
+        foreach ($this->resources[$entry->suffix] ?? [] as $resource) {
+            $paths[] = $resource->basePath;
+            $level = max($level, $resource->implementationLevel);
+            array_push($modes, ...array_column($resource->publicationModes(), 'value'));
+        }
+
         return [
+            'implementationLevel' => $level,
+            'corePublicationModes' => array_values(array_unique($modes)),
+            'basePaths' => $paths,
+            'applicationRequirement' => self::requirement($entry->suffix),
             'suffix' => $entry->suffix,
             'category' => $entry->category->value,
             'status' => $entry->status?->value,
@@ -181,7 +235,7 @@ final class RegistryCommands
         }
 
         $definitions = $full
-            ? ResourceCatalog::staticDocuments()
+            ? [...ResourceCatalog::staticDocuments(), ...Profile::Redirects->definitions()]
             : self::findProfile($profile)->definitions();
         $template = new ConfigurationTemplate($definitions);
         if ($input->getOption('authoring-schema') === true) {

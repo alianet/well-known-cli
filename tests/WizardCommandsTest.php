@@ -121,6 +121,55 @@ final class WizardCommandsTest extends TestCase
         self::assertStringContainsString('"catalogLevel":"L0"', $tester->getDisplay());
     }
 
+    public function testRedirectPreviews(): void
+    {
+        $tester = $this->tester();
+        $options = ['--config' => $this->path, '--format' => 'json'];
+        file_put_contents($this->path, '{"endpoints":{}}');
+        self::assertSame(0, $tester->run(['command' => 'config:upgrade'] + $options));
+        foreach (['caldav', 'carddav', 'change-password'] as $id) {
+            self::assertStringContainsString('"' . $id . '"', $tester->getDisplay());
+        }
+
+        $options['id'] = 'carddav';
+        self::assertSame(2, $tester->run(['command' => 'enable'] + $options));
+        self::assertSame(2, $tester->run(['command' => 'configure', '--settings' => '{"location":"//bad"}'] + $options));
+        self::assertSame(0, $tester->run(['command' => 'configure', '--settings' => '{"location":"/dav"}'] + $options));
+        self::assertStringContainsString('"mode":"redirect"', $tester->getDisplay());
+        self::assertSame('{"endpoints":{}}', file_get_contents($this->path));
+        file_put_contents($this->path, '{"endpoints":{"carddav":{"location":"/dav","enabled":false}}}');
+        self::assertSame(0, $tester->run(['command' => 'enable'] + $options));
+        self::assertStringContainsString('"value":true', $tester->getDisplay());
+        file_put_contents($this->path, '{"endpoints":{"carddav":{"mode":"redirect","location":"/dav","enabled":true}}}');
+        self::assertSame(0, $tester->run(['command' => 'disable'] + $options));
+        self::assertStringContainsString('"value":false', $tester->getDisplay());
+    }
+
+    public function testInspectionChecksFirstRedirectWithoutVisitingTarget(): void
+    {
+        file_put_contents($this->path, '{"endpoints":{"caldav":{"enabled":true,"mode":"redirect","location":"/dav"}}}');
+        $args = ['command' => 'inspect', 'origin' => 'https://example.com', '--config' => $this->path, '--format' => 'json'];
+        foreach ([
+            [307, ['/dav'], 'ok'],
+            [307, ['https://example.com/dav'], 'ok'],
+            [307, ['/dav', '/dav'], 'location_mismatch'],
+            [307, ['https://other.example/dav'], 'location_mismatch'],
+            [302, ['/dav'], 'unexpected_status'],
+        ] as [$status, $locations, $result]) {
+            $tester = $this->tester(new Inspector(
+                static fn(): array => ['93.184.216.34'],
+                static function (string $url) use ($status, $locations): Response {
+                    self::assertSame('https://example.com/.well-known/caldav', $url);
+
+                    return new Response($status, ['location' => $locations, 'cache-control' => ['no-cache']], '');
+                },
+            ));
+            self::assertSame($result === 'ok' ? 0 : 1, $tester->run($args));
+            self::assertStringContainsString('"result":"' . $result . '"', $tester->getDisplay());
+            self::assertStringNotContainsString('/dav', $tester->getDisplay());
+        }
+    }
+
     private function tester(?Inspector $inspector = null): ApplicationTester
     {
         $application = new Application();

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli;
 
+use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Configuration\AuthoringSchema;
 use Alianet\WellKnown\Document\Standard;
+use Alianet\WellKnown\Http\Route;
 
 final readonly class ConfigurationTemplate
 {
-    /** @param list<Standard> $definitions */
+    /** @param list<Standard|Route> $definitions */
     public function __construct(private array $definitions) {}
 
     /** @return array{endpoints: object} */
@@ -17,7 +19,8 @@ final readonly class ConfigurationTemplate
     {
         $endpoints = [];
         foreach ($this->definitions as $definition) {
-            $endpoints[$definition->id()] = AuthoringSchema::disabledEndpoint();
+            $endpoints[$definition->value] = AuthoringSchema::disabledEndpoint()
+                + ($definition instanceof Route ? ['mode' => 'redirect'] : []);
         }
 
         return ['endpoints' => (object) $endpoints];
@@ -26,7 +29,15 @@ final readonly class ConfigurationTemplate
     /** @return array<string, mixed> */
     public function authoringSchema(): array
     {
-        return AuthoringSchema::load()->staticConfiguration($this->definitions);
+        $documents = array_values(array_filter(
+            $this->definitions,
+            static fn(Standard|Route $definition): bool => $definition instanceof Standard,
+        ));
+        $schema = AuthoringSchema::load();
+
+        return \count($documents) === \count($this->definitions)
+            ? $schema->staticConfiguration($documents)
+            : $schema->configuration($documents);
     }
 
     public function yaml(): string
@@ -37,9 +48,14 @@ final readonly class ConfigurationTemplate
 
         $lines = ['endpoints:'];
         foreach ($this->definitions as $definition) {
-            $lines[] = '  # ' . $definition->reference();
-            $lines[] = "  '" . str_replace("'", "''", $definition->id()) . "':";
+            $lines[] = '  # ' . self::reference($definition);
+            $lines[] = "  '" . str_replace("'", "''", $definition->value) . "':";
             $lines[] = '    enabled: false';
+            if (!$definition instanceof Route) {
+                continue;
+            }
+
+            $lines[] = '    mode: redirect';
         }
 
         return implode("\n", $lines) . "\n";
@@ -50,12 +66,12 @@ final readonly class ConfigurationTemplate
     {
         $properties = [];
         foreach ($this->definitions as $definition) {
-            $properties[$definition->id()] = [
+            $properties[$definition->value] = [
                 'type' => 'object',
-                'description' => $definition->reference(),
+                'description' => self::reference($definition),
                 'properties' => [
                     'enabled' => ['const' => false],
-                    'mode' => ['const' => 'static'],
+                    'mode' => ['const' => $definition instanceof Route ? 'redirect' : 'static'],
                 ],
                 'required' => ['enabled'],
                 'additionalProperties' => false,
@@ -75,5 +91,11 @@ final readonly class ConfigurationTemplate
                 ],
             ],
         ];
+    }
+
+    private static function reference(Standard|Route $definition): string
+    {
+        return $definition instanceof Standard ? $definition->reference()
+            : (ResourceCatalog::get($definition->value)->specificationReference ?? '');
     }
 }

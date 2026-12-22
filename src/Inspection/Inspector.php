@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli\Inspection;
 
+use Alianet\WellKnown\Configuration\RedirectRoute;
 use Alianet\WellKnown\Document\RenderedDocument;
+use Alianet\WellKnown\Http\ResponsePolicy;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Closure;
 use InvalidArgumentException;
@@ -12,7 +14,7 @@ use InvalidArgumentException;
 final readonly class Inspector
 {
     private const int MAX_REDIRECTS = 3;
-    private const int MAX_ENDPOINTS = 32;
+    private const int BATCH_SIZE = 32;
     private const int BUDGET_MS = 10000;
 
     /**
@@ -43,41 +45,105 @@ final readonly class Inspector
      */
     public function inspect(PublicationPlan $plan, array $optionalPaths): array
     {
+        return $this->inspectEndpoints($plan, $optionalPaths, []);
+    }
+
+    /**
+     * @param list<string> $optionalPaths
+     * @param array<string, RedirectRoute> $redirects
+     * @return list<array{path: string, result: string, status: ?int}>
+     */
+    public function inspectEndpoints(PublicationPlan $plan, array $optionalPaths, array $redirects): array
+    {
         $host = substr($plan->origin, \strlen('https://'));
         if (
-            preg_match('/\A(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*\z/D', $host) !== 1
-            || \count($plan->files) > self::MAX_ENDPOINTS
+            !str_starts_with($plan->origin, 'https://')
+            || preg_match('/\A(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*\z/D', $host) !== 1
         ) {
-            throw new InvalidArgumentException('Expected a qualified HTTPS hostname and at most 32 endpoints.');
+            throw new InvalidArgumentException('Expected a qualified HTTPS hostname.');
         }
 
-        $deadline = hrtime(true) + self::BUDGET_MS * 1000000;
         $rows = [];
-        foreach ($plan->files as $path => $expected) {
-            $status = null;
-            try {
-                $response = $this->request($plan->origin, $host, '/' . $path, $deadline);
-                $status = $response->status;
-                $result = self::compareResponse($response, $expected, \in_array($path, $optionalPaths, true));
-            } catch (InspectionException $exception) {
-                $result = $exception->getMessage();
-            }
+        foreach (array_chunk($plan->files + $redirects, self::BATCH_SIZE, true) as $batch) {
+            $deadline = hrtime(true) + self::BUDGET_MS * 1000000;
+            foreach ($batch as $path => $expected) {
+                $status = null;
+                try {
+                    $response = $this->request($plan->origin, $host, '/' . $path, $deadline, $expected instanceof RenderedDocument);
+                    $status = $response->status;
+                    $result = self::compareResponse($response, $plan, $path, $expected, \in_array($path, $optionalPaths, true));
+                } catch (InspectionException $exception) {
+                    $result = $exception->getMessage();
+                }
 
-            $rows[] = ['path' => '/' . $path, 'result' => $result, 'status' => $status];
+                $rows[] = ['path' => '/' . $path, 'result' => $result, 'status' => $status];
+            }
         }
 
         return $rows;
     }
 
-    private static function compareResponse(Response $response, RenderedDocument $expected, bool $optional): string
+    private static function compareResponse(
+        Response $response,
+        PublicationPlan $plan,
+        string $path,
+        RenderedDocument|RedirectRoute $expected,
+        bool $optional,
+    ): string {
+        if (\in_array($response->status, [404, 410], true) && $optional) {
+            return 'missing_optional';
+        }
+
+        $policy = $expected instanceof RedirectRoute ? $expected->policy : $plan->responsePolicies[$path];
+        if ($response->status !== $policy->successStatus) {
+            return 'unexpected_status';
+        }
+
+        if ($expected instanceof RedirectRoute) {
+            if (!self::matchesLocation($response, $plan->origin, $expected->location)) {
+                return 'location_mismatch';
+            }
+
+            return self::compareHeaders($response, $policy);
+        }
+
+        return self::compareDocument($response, $expected, $policy);
+    }
+
+    private static function compareDocument(Response $response, RenderedDocument $expected, ResponsePolicy $policy): string
     {
         return match (true) {
-            \in_array($response->status, [404, 410], true) && $optional => 'missing_optional',
-            $response->status !== 200 => 'unexpected_status',
             self::mediaType($response->header('content-type') ?? '') !== self::mediaType($expected->mediaType) => 'mime_mismatch',
             $response->body !== $expected->body => 'content_mismatch',
-            default => 'ok',
+            default => self::compareHeaders($response, $policy),
         };
+    }
+
+    private static function matchesLocation(Response $response, string $origin, string $target): bool
+    {
+        $location = $response->header('location');
+
+        return $location === $target || (str_starts_with($target, '/') && $location === $origin . $target);
+    }
+
+    private static function compareHeaders(Response $response, ResponsePolicy $policy): string
+    {
+        $headers = $policy->successHeaders();
+        foreach ([
+            'Cache-Control' => 'cache_control_mismatch',
+            'Access-Control-Allow-Origin' => 'cors_mismatch',
+            'Access-Control-Allow-Methods' => 'cors_mismatch',
+            'Access-Control-Allow-Headers' => 'cors_mismatch',
+            'Access-Control-Allow-Credentials' => 'cors_mismatch',
+            'Link' => 'link_mismatch',
+        ] as $name => $error) {
+            $expected = isset($headers[$name]) ? [$headers[$name]] : [];
+            if ($response->values(strtolower($name)) !== $expected) {
+                return $error;
+            }
+        }
+
+        return 'ok';
     }
 
     /** @return array{string, array<string, string>}|null */
@@ -115,7 +181,7 @@ final readonly class Inspector
         return [$type, $parameters];
     }
 
-    private function request(string $origin, string $host, string $path, int $deadline): Response
+    private function request(string $origin, string $host, string $path, int $deadline, bool $follow): Response
     {
         $url = $origin . $path;
         $hop = 0;
@@ -126,7 +192,7 @@ final readonly class Inspector
                 throw new InspectionException('response_limit');
             }
 
-            if (!\in_array($response->status, [301, 302, 303, 307, 308], true)) {
+            if (!$follow || !\in_array($response->status, [301, 302, 303, 307, 308], true)) {
                 return $response;
             }
 

@@ -11,6 +11,7 @@ use Alianet\WellKnownCli\Inspection\Inspector;
 use Alianet\WellKnownCli\Inspection\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 final class InspectorTest extends TestCase
 {
@@ -110,7 +111,7 @@ final class InspectorTest extends TestCase
 
                 return \count($urls) === 1
                     ? new Response(308, ['location' => ['/canonical']], '')
-                    : new Response(200, ['content-type' => [$published->mediaType]], $published->body);
+                    : new Response(200, ['cache-control' => ['no-store'], 'content-type' => [$published->mediaType]], $published->body);
             },
         );
 
@@ -123,9 +124,9 @@ final class InspectorTest extends TestCase
         $plan = self::plan();
         $published = $plan->files['.well-known/gpc.json'];
         $cases = [
-            'ok' => new Response(200, ['content-type' => [$published->mediaType]], $published->body),
+            'ok' => new Response(200, ['cache-control' => ['no-store'], 'content-type' => [$published->mediaType]], $published->body),
             'mime_mismatch' => new Response(200, [], $published->body),
-            'content_mismatch' => new Response(200, ['content-type' => [$published->mediaType]], 'different'),
+            'content_mismatch' => new Response(200, ['cache-control' => ['no-store'], 'content-type' => [$published->mediaType]], 'different'),
             'response_limit' => new Response(200, [], str_repeat('x', CurlTransport::MAX_BODY + 1)),
         ];
 
@@ -154,7 +155,7 @@ final class InspectorTest extends TestCase
         $published = $plan->files['.well-known/security.txt'];
         $inspector = new Inspector(
             static fn(): array => ['93.184.216.34'],
-            static fn(): Response => new Response(200, ['content-type' => [$contentType]], $published->body),
+            static fn(): Response => new Response(200, ['cache-control' => ['no-store'], 'content-type' => [$contentType]], $published->body),
         );
 
         self::assertSame($result, $inspector->inspect($plan, [])[0]['result']);
@@ -173,6 +174,78 @@ final class InspectorTest extends TestCase
         yield 'wrong type' => ['application/json; charset=utf-8', 'mime_mismatch'];
         yield 'duplicate charset' => ['text/plain;charset=utf-8;charset=utf-8', 'mime_mismatch'];
         yield 'malformed parameter' => ['text/plain;charset', 'mime_mismatch'];
+    }
+
+    public function testBatchesKeepOrderAndRecheckDnsAcrossBoundary(): void
+    {
+        $base = self::plan();
+        $paths = array_map(static fn(int $id): string => '.well-known/test-' . $id, range(1, 65));
+        $document = $base->files['.well-known/gpc.json'];
+        // The current catalog is smaller than one batch. Build a future-sized immutable plan.
+        $reflection = new ReflectionClass(PublicationPlan::class);
+        $plan = $reflection->newInstanceWithoutConstructor();
+        $constructor = $reflection->getConstructor();
+        self::assertNotNull($constructor);
+        $constructor->invoke(
+            $plan,
+            $base->origin,
+            array_fill_keys($paths, $document),
+            array_fill_keys($paths, $base->responsePolicies['.well-known/gpc.json']),
+        );
+        $calls = 0;
+        $inspector = new Inspector(
+            static function () use (&$calls): array {
+                return ++$calls === 33 ? ['127.0.0.1'] : ['93.184.216.34'];
+            },
+            static fn(): Response => new Response(200, [
+                'content-type' => [$document->mediaType], 'cache-control' => ['no-store'],
+            ], $document->body),
+        );
+        $rows = $inspector->inspect($plan, []);
+        self::assertSame(65, $calls);
+        self::assertSame('unsafe_address', $rows[32]['result']);
+        self::assertSame('ok', $rows[64]['result']);
+        self::assertSame('/.well-known/test-65', $rows[64]['path']);
+    }
+
+    public function testChecksCoreHeadersIncludingDuplicates(): void
+    {
+        $plan = PublicationPlan::fromConfiguration(Configuration::fromArray(['endpoints' => [
+            'api-catalog' => [
+                'enabled' => true,
+                'anchor' => 'https://example.com/.well-known/api-catalog',
+                'urls' => ['https://example.com/api'],
+            ],
+            'matrix/client' => ['enabled' => true, 'homeserver' => 'https://matrix.example.com'],
+        ]]), 'https://example.com');
+        foreach ([
+            ['api-catalog', 'link', [], 'link_mismatch'],
+            ['api-catalog', 'cache-control', ['no-store', 'no-store'], 'cache_control_mismatch'],
+            ['api-catalog', 'access-control-allow-origin', ['*'], 'cors_mismatch'],
+            ['matrix/client', 'access-control-allow-methods', ['GET'], 'cors_mismatch'],
+            ['matrix/client', 'access-control-allow-origin', [], 'cors_mismatch'],
+            ['matrix/client', 'cache-control', ['public, max-age=300'], 'ok'],
+        ] as [$id, $name, $values, $result]) {
+            $inspector = new Inspector(
+                static fn(): array => ['93.184.216.34'],
+                static function (string $url) use ($plan, $id, $name, $values): Response {
+                    $path = substr($url, \strlen($plan->origin) + 1);
+                    $document = $plan->files[$path];
+                    $headers = ['content-type' => [$document->mediaType]];
+                    foreach ($plan->responsePolicies[$path]->successHeaders() as $key => $value) {
+                        $headers[strtolower($key)] = [$value];
+                    }
+
+                    if ($path === '.well-known/' . $id) {
+                        $headers[$name] = $values;
+                    }
+
+                    return new Response(200, $headers, $document->body);
+                },
+            );
+            $results = array_column($inspector->inspect($plan, []), 'result', 'path');
+            self::assertSame($result, $results['/.well-known/' . $id]);
+        }
     }
 
     private static function plan(): PublicationPlan

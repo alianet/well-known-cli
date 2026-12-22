@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli;
 
+use Alianet\WellKnown\Configuration\RedirectRoute;
 use Alianet\WellKnown\Document\Standard;
+use Alianet\WellKnown\Http\Route;
 
 enum Profile: string
 {
@@ -18,7 +20,15 @@ enum Profile: string
     case Ecommerce = 'ecommerce';
     case OpenSource = 'open-source';
 
+    case Identity = 'identity';
+    case Matrix = 'matrix';
+    case Publishing = 'publishing';
+    case Redirects = 'redirects';
+
     private const array ENDPOINT_IDS = [
+        self::Identity->value => ['did.json', 'jwks.json', 'microsoft-identity-association.json', 'nostr.json', 'webauthn'],
+        self::Matrix->value => ['matrix/client', 'matrix/server'],
+        self::Publishing->value => ['tdmrep.json'],
         self::Website->value => ['security.txt', 'gpc.json'],
         self::Security->value => ['security.txt'],
         self::Mobile->value => ['apple-app-site-association', 'assetlinks.json'],
@@ -38,9 +48,15 @@ enum Profile: string
         self::OpenSource->value => ['funding-manifest-urls', 'security.txt'],
     ];
 
-    /** @return list<Standard> */
+    /** @return list<Standard|Route> */
     public function definitions(): array
     {
+        if ($this === self::Redirects) {
+            return class_exists(RedirectRoute::class)
+                ? array_values(array_filter(Route::cases(), static fn(Route $route): bool => $route->isRedirect()))
+                : [];
+        }
+
         $ids = self::ENDPOINT_IDS[$this->value];
 
         return array_values(array_filter(

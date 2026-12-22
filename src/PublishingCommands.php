@@ -12,14 +12,12 @@ use Alianet\WellKnown\Document\ValidationIssue;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
-use Alianet\WellKnown\Publication\PublicationAssessor;
 use Alianet\WellKnown\Publication\UnsupportedPublication;
 use Alianet\WellKnown\StaticPublishing\Change;
 use Alianet\WellKnown\StaticPublishing\ChangeKind;
 use Alianet\WellKnown\StaticPublishing\FilesystemGenerator;
 use Alianet\WellKnown\StaticPublishing\PublicationFailed;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
-use DateTimeImmutable;
 use InvalidArgumentException;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -34,7 +32,7 @@ final class PublishingCommands
     public function register(Application $application): void
     {
         $application->addCommands([
-            $this->withValidationProfile($this->command('validate', 'Validate enabled documents.'))
+            $this->withValidationProfile($this->command('validate', 'Validate enabled documents and redirects.'))
                 ->addOption('origin', null, InputOption::VALUE_REQUIRED, 'Configured public origin to assess.')
                 ->addOption('mode', null, InputOption::VALUE_REQUIRED, 'Assess static or dynamic publication.', 'static')
                 ->addOption('strict', null, InputOption::VALUE_NONE, 'Fail on validation warnings.'),
@@ -161,16 +159,18 @@ final class PublishingCommands
         ?string $origin,
         string $mode,
     ): int {
-        $now = new DateTimeImmutable();
         $documentValid = $accepted = $strictChecksPassed = true;
         $warnings = false;
-        foreach ($configuration->documents as $id => $document) {
-            $result = PublicationAssessor::document($document, $origin, PublicationMode::from($mode), $profile, $now);
+        $results = PublicationChecks::assessments($configuration, $origin, PublicationMode::from($mode), $profile);
+        foreach ($results as $id => $result) {
             foreach ($result->issues as $issue) {
                 self::writeIssue($errors, $id, $issue);
             }
 
-            $documentValid = $documentValid && $result->document === AssessmentStatus::Accepted;
+            if ($result->mode !== PublicationMode::Redirect) {
+                $documentValid = $documentValid && $result->document === AssessmentStatus::Accepted;
+            }
+
             $accepted = $accepted && ($origin === null
                 ? $result->document === AssessmentStatus::Accepted
                 : $result->publication === AssessmentStatus::Accepted);
@@ -225,6 +225,10 @@ final class PublishingCommands
     private function render(Configuration $configuration, InputInterface $input, OutputInterface $output): int
     {
         $id = $input->getArgument('id');
+        if (\is_string($id) && isset($configuration->routes[$id])) {
+            throw new InvalidArgumentException('Redirects have no document body. Use server-config.');
+        }
+
         if (!\is_string($id) || !isset($configuration->documents[$id])) {
             throw new InvalidArgumentException('Select a configured and enabled endpoint.');
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli;
 
+use Alianet\WellKnown\Configuration\RedirectRoute;
 use Alianet\WellKnown\Document\RenderedDocument;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Http\ResponsePolicy;
@@ -16,17 +17,13 @@ final class ServerSnippet
         . '(?!(?:acme-challenge|pki-validation)(?:/|$))(?:[^/]+/)*'
         . '(?:\.[^/]*|[^/]*\.(?i:php[0-9]*|phtml|phar|cgi|fcgi|pl|py|rb|sh|asp|aspx|jsp)(?:\.[^/]*)?)(?:/|$))';
 
+    /** @param array<string, RedirectRoute> $redirects */
+    public function __construct(private readonly array $redirects = []) {}
+
     public function render(string $server, PublicationPlan $plan, bool $legacySecurityRedirect = false): string
     {
-        if ($server !== 'apache' && $server !== 'nginx') {
-            throw new InvalidArgumentException('Choose apache or nginx.');
-        }
-
-        if ($legacySecurityRedirect && !isset($plan->files['.well-known/security.txt'])) {
-            throw new InvalidArgumentException('Enable security.txt before adding its legacy redirect.');
-        }
-
-        if ($plan->files === []) {
+        self::validateOptions($server, $plan, $legacySecurityRedirect);
+        if ($plan->files + $this->redirects === []) {
             return "# No static endpoints are enabled.\n";
         }
 
@@ -41,11 +38,69 @@ final class ServerSnippet
             $blocks[] = $this->file($server, '/' . $path, $file, $plan->responsePolicies[$path] ?? null);
         }
 
+        foreach ($this->redirects as $path => $redirect) {
+            $blocks[] = self::redirect($server, '/' . $path, $redirect, $plan->origin);
+        }
+
         if ($legacySecurityRedirect) {
             array_push($blocks, ...self::legacyRedirect($server, $plan->origin));
         }
 
         return implode("\n\n", $blocks) . "\n";
+    }
+
+    private static function validateOptions(string $server, PublicationPlan $plan, bool $legacySecurityRedirect): void
+    {
+        if (!\in_array($server, ['apache', 'nginx'], true)) {
+            throw new InvalidArgumentException('Choose apache or nginx.');
+        }
+
+        if ($legacySecurityRedirect && !isset($plan->files['.well-known/security.txt'])) {
+            throw new InvalidArgumentException('Enable security.txt before adding its legacy redirect.');
+        }
+    }
+
+    private static function redirect(string $server, string $uri, RedirectRoute $redirect, string $origin): string
+    {
+        $target = $redirect->location;
+        // Reject interpolation and rewrite backreferences in server configuration.
+        if ($uri !== '/.well-known/' . $redirect->route->value || strpbrk($target, '$%') !== false) {
+            throw new InvalidArgumentException('Unsupported redirect path or interpolation in server configuration.');
+        }
+
+        $policy = $redirect->policy;
+        $methods = implode('|', $policy->methods);
+        $allow = $policy->allow();
+        $status = $policy->successStatus;
+        $cache = $policy->cacheControl;
+        if ($server === 'nginx') {
+            return <<<NGINX
+                location = $uri {
+                    absolute_redirect off;
+                    add_header Cache-Control "$cache" always;
+                    if (\$request_method !~ "^($methods)\$") {
+                        add_header Allow "$allow" always;
+                        add_header Cache-Control "no-store" always;
+                        return 405;
+                    }
+                    return $status "$target";
+                }
+                NGINX;
+        }
+
+        $absolute = str_starts_with($target, '/') ? $origin . $target : $target;
+        $pattern = '^' . preg_quote($uri) . '$';
+        return <<<APACHE
+            RewriteEngine On
+            RewriteCond %{REQUEST_METHOD} !^($methods)\$
+            RewriteRule "$pattern" - [R=405,L]
+            RewriteRule "$pattern" "$absolute" [R=$status,L,QSD,NE]
+            <LocationMatch "$pattern">
+                Header always set Allow "$allow" "expr=%{REQUEST_STATUS} == 405"
+                Header always set Cache-Control "no-store" "expr=%{REQUEST_STATUS} == 405"
+                Header always set Cache-Control "$cache" "expr=%{REQUEST_STATUS} == $status"
+            </LocationMatch>
+            APACHE;
     }
 
     private function file(string $server, string $uri, RenderedDocument $file, ?ResponsePolicy $policy): string

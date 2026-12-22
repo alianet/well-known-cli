@@ -28,13 +28,13 @@ The registry also lists resources without a publication profile. Its `matrix` re
 
 OAuth and OpenID Connect discovery support static publication for root identifiers. Identifiers with path segments require an HTTP adapter.
 
-The standalone CLI publishes static files. HTTP-only rows link to integration guidance.
+The CLI generates static files and server rules for redirects. WebFinger needs an application provider.
 
 ### Security and privacy
 
 | URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/.well-known/change-password` | Password change page discovery. | L3 | C0 | HTTP adapter required | HTTP adapter required | [Guide](docs/standards/change-password.md) |
+| `/.well-known/change-password` | Password change page discovery. | L3 | C0 | Redirect | Location | [Guide](docs/standards/change-password.md) |
 | `/.well-known/gpc.json` | Global Privacy Control declaration. | L2 | C0 | Static | Fields | [Guide](docs/standards/gpc.json.md) |
 | `/.well-known/security.txt` | Vulnerability disclosure contacts and policy. | L2 | C0 | Static | Fields | [Guide](docs/standards/security.txt.md) |
 | `/.well-known/tdmrep.json` | Text and data mining reservation rules. | L2 | C0 | Static | Fields | [Guide](docs/standards/tdmrep.json.md) |
@@ -78,8 +78,8 @@ The standalone CLI publishes static files. HTTP-only rows link to integration gu
 
 | URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/.well-known/caldav` | CalDAV service URL discovery. | L3 | C0 | HTTP adapter required | HTTP adapter required | [Guide](docs/standards/caldav.md) |
-| `/.well-known/carddav` | CardDAV service URL discovery. | L3 | C0 | HTTP adapter required | HTTP adapter required | [Guide](docs/standards/carddav.md) |
+| `/.well-known/caldav` | CalDAV service URL discovery. | L3 | C0 | Redirect | Location | [Guide](docs/standards/caldav.md) |
+| `/.well-known/carddav` | CardDAV service URL discovery. | L3 | C0 | Redirect | Location | [Guide](docs/standards/carddav.md) |
 
 ### Federation
 
@@ -173,11 +173,15 @@ well-known profile security
 extensions. Entries are sorted by suffix. A null `status` identifies a vendor
 extension. `describe` accepts an exact suffix. `search` matches substrings of
 suffixes case-insensitively and returns an empty list when there are no matches.
-The catalog level is L0. A separate `staticDocumentReference` identifies an
-available core static document definition when one exists.
+`catalogLevel` stays L0 for registry metadata. `implementationLevel`,
+`corePublicationModes` and `basePaths` summarize the matching Core capabilities.
+For example, `describe matrix` lists both discovery paths. Use
+`describe matrix/client --capability`, `describe matrix/server --capability`
+or `describe jwks.json --capability` for concrete IDs without a registry entry.
+`staticDocumentReference` identifies an exact static definition.
+`applicationRequirement` explains why WebFinger needs an application.
 
-`init --full` includes every static document definition present in the installed
-core. `profile` lists the available profiles. `profile NAME` and
+`init --full` includes all documents and configurable redirects available in Core. `profile` lists the available profiles. `profile NAME` and
 `init --profile=NAME` print the same template. Profiles include the applicable
 definitions available in Core.
 Templates contain only disabled settings and are printed to stdout. YAML includes
@@ -185,6 +189,16 @@ comments with the definition references. Use `--format=json` for JSON or add
 `--schema` to `init` for a JSON Schema describing the disabled template.
 Configure real values using the relevant core document requirements before
 enabling an endpoint.
+
+The original named profiles keep their selections. Use these additional
+profiles to opt in to a distinct set of disabled entries.
+
+| Profile | Resources |
+| --- | --- |
+| `identity` | `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
+| `matrix` | `matrix/client`, `matrix/server` |
+| `publishing` | `tdmrep.json` |
+| `redirects` | `caldav`, `carddav`, `change-password` |
 
 ## Configuration adapter
 
@@ -301,6 +315,26 @@ For production CI, use `validate --origin=https://example.com
 independent HTTPS inspection policy, including certificate verification and
 public-address restrictions.
 
+## Discovery redirects
+
+Redirect configuration requires Core with `Configuration::$routes` and
+`RedirectRoute`. Core 0.1.0 predates this API. With older Core the full
+starter and upgrade preview include documents only.
+
+Start with `init --profile=redirects`. For example, save this as `well-known.json`.
+
+```json
+{"endpoints":{"caldav":{"enabled":false,"mode":"redirect","location":"/dav/calendar"}}}
+```
+
+Preview a change with `configure caldav --settings='{"location":"/dav/"}' --config=well-known.json`.
+The CLI supplies the redirect mode. Apply the desired location and set
+`enabled` to true in your file when the target service exists.
+`validate` and `doctor` check settings locally. Supply `--origin` for Core's
+publication assessment. The document `--mode` option leaves redirects in
+redirect mode. Use `server-config` to deploy the rules. `generate` manages
+document files only and redirects have no body for `render`.
+
 ## Apache and Nginx configuration
 
 Generate the documents and the snippet with the same configuration and HTTPS
@@ -317,7 +351,14 @@ The snippet serves the static publication plan at exact URI paths, with the
 Core media types, per-route cache and CORS policy, and
 `X-Content-Type-Options: nosniff`. API Catalog GET and HEAD include the Link
 derived from the configured anchor. Matrix client OPTIONS returns 204 with
-its CORS and Allow headers. Other configured routes allow GET and HEAD.
+its CORS and Allow headers. Other static paths allow GET and HEAD.
+CalDAV and CardDAV redirect GET, HEAD, OPTIONS and PROPFIND with 307 and
+`no-cache`. Change-password redirects GET and HEAD with 302 and `no-store`.
+Unsupported methods receive 405 and Allow. Apache expands a root-relative
+target using the configured origin. Nginx preserves the relative path.
+For safety, snippets reject targets containing `$` or `%` because server
+directives can interpret variables or backreferences. Use an HTTP adapter
+for such targets.
 Within `/.well-known/` it blocks directory-index requests for that root and
 access to dotfiles and common script extensions, including double-extension
 script names. The existing ACME and PKI validation locations keep responsibility
@@ -352,7 +393,7 @@ the legacy path is available before opting in.
 The server handles URI normalization, conditional and range requests, and
 native error bodies. Nginx can omit Cache-Control for missing Matrix files.
 Review the effective headers if the virtual host, proxy or CDN modifies them.
-WebFinger and redirect-only discovery require HTTP publishing. The legacy
+WebFinger requires an application that handles resource queries. The legacy
 security.txt redirect above is a separate, optional rule.
 
 The local HTTPS fixture uses installed CLI dependencies, OpenSSL, Python 3
@@ -378,9 +419,14 @@ vendor/bin/well-known inspect https://example.com --config=well-known.json \
   --configured-only --optional=gpc.json --format=json
 ```
 
-`inspect` sends GET requests for enabled static endpoints in the core
-publication plan. The report includes the final HTTP status and compares the
-declared Content-Type and response bytes to the locally rendered document.
+`inspect` sends GET requests for enabled documents and redirects.
+For configured redirects it checks the first status and a single Location
+against Core and the configured destination, without following that URL.
+For documents it compares the final status, Content-Type and response bytes
+to the local plan. Both checks compare Cache-Control, CORS allow headers and
+Link with Core's expected values, including absence and duplicate fields.
+Header values other than Content-Type are compared literally, so a proxy
+that reorders directives can produce a mismatch.
 Media type comparison ignores parameter spacing and order, accepts quoted
 parameter values, and compares type names, parameter names and charset values
 case-insensitively. Required parameters and their values must still match.
@@ -395,9 +441,10 @@ Inspection requires cURL and PHP process pipes on a Unix-like system. Doctor
 reports their absence and the absence of Symfony YAML as capability information.
 HTTPS uses the default port and certificate verification. Every hop resolves
 the same qualified hostname, rejects non-public answers and pins the connection
-to a validated address. Redirects accept same-origin absolute URLs and simple
-root-relative paths. The inspector allows up to 32 endpoints and three redirect
-hops per endpoint, with a shared 10-second budget, 2 seconds per DNS lookup and
+to a validated address. Document redirects accept same-origin absolute URLs and simple
+root-relative paths. The inspector processes sequential batches of up to 32
+endpoints, each with a fresh 10-second budget. Each document permits up to
+three redirect hops. Limits include 2 seconds per DNS lookup and
 connection setup, and 16 KiB of headers and 256 KiB of body per response.
 Reports omit remote header values and response bodies.
 
@@ -413,14 +460,13 @@ The configuration commands print a preview. Review the operations and apply
 them in your source file to retain its formatting and comments. Each operation
 contains an array of path segments and a proposed value for additions and
 replacements. The output can include configuration values. `configure` prompts
-for a JSON object of document fields, or accepts it via `--settings`. Supplied
+for a JSON object of endpoint fields, or accepts it via `--settings`. Supplied
 fields replace their previous values and omitted fields are preserved. Activation
-uses the core validator. `config:upgrade` proposes adding newly available static
-definitions as disabled entries and keeps settings for existing entries.
+uses the core validator. `config:upgrade` proposes adding missing documents and redirects as disabled entries and keeps settings for existing entries.
 
 ### IDE authoring schema
 
-Run `well-known init --full --authoring-schema` to print the versioned JSON Schema for editable static configuration. Use `--profile=security` in place of `--full` to restrict the endpoint list. The existing `--schema` option continues to describe the disabled starter.
+Run `well-known init --full --authoring-schema` to print the versioned JSON Schema for editable document and redirect configuration. Use `--profile=security` in place of `--full` to restrict the endpoint list. The existing `--schema` option continues to describe the disabled starter.
 
 Associate the exported file with your JSON or YAML configuration in your editor. Run `well-known validate` with the selected origin and validation profile to assess publication eligibility.
 

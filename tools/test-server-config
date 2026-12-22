@@ -34,6 +34,9 @@ printf 'unrelated-body' > "$fixture/public/other.txt"
 cat > "$fixture/documents.php" <<'PHP'
 <?php
 $endpoints = [
+    'caldav' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/dav/calendar'],
+    'carddav' => ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://dav.example.org/contacts?x=1&y=2'],
+    'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/account/password'],
     'security.txt' => [
         'enabled' => true,
         'contact' => ['mailto:security@example.com'],
@@ -92,11 +95,14 @@ $endpoints = [];
 foreach ($configuration->documents as $document) {
     $endpoints[] = Endpoint::discovery($document, $origin);
 }
+foreach ($configuration->routes as $redirect) {
+    $endpoints[] = Endpoint::redirect($redirect->route, $redirect->location);
+}
 $resolver = new EndpointResolver([$origin => $endpoints]);
 $result = [];
-foreach (array_keys($configuration->documents) as $id) {
+foreach (array_keys($configuration->documents + $configuration->routes) as $id) {
     $path = '/.well-known/' . $id;
-    foreach (['GET', 'HEAD', 'OPTIONS', 'POST'] as $method) {
+    foreach (['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'] as $method) {
         $result[$id][$method] = $resolver->resolve(new EndpointContext($origin, $method, $path));
     }
 }
@@ -239,22 +245,24 @@ def request(method, path):
         headers.setdefault(name.lower(), []).append(value.strip())
     return int(status.split()[1]), headers, body
 
-for resource in ('api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
+for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
                  'oauth-protected-resource'):
     if resource not in dynamic:
         continue
-    for method in ('GET', 'HEAD', 'OPTIONS', 'POST'):
+    for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):
         status, headers, body = request(method, '/.well-known/' + resource)
         expected = dynamic[resource][method]
         detail = (resource, method, status, headers)
         assert status == expected['statusCode'], detail
         for name, value in expected['headers'].items():
             received = headers.get(name.lower())
+            if server == 'apache' and name == 'Location' and value[0].startswith('/'):
+                value = [origin + value[0]]
             if server == 'apache' and status == 405 and name == 'Allow':
                 # Apache can append a separate empty Allow field with TraceEnable off.
                 received = [entry for entry in received or [] if entry]
             assert received == value, detail
-        for name in ('Link', 'Allow', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods',
+        for name in ('Location', 'Link', 'Allow', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Methods',
                      'Access-Control-Allow-Headers'):
             assert (name.lower() in headers) == (name in expected['headers']), detail
         if status in (200, 204):

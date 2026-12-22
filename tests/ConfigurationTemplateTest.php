@@ -39,8 +39,11 @@ final class ConfigurationTemplateTest extends TestCase
             $parsed = Yaml::parse($template->yaml());
             self::assertIsArray($parsed);
             self::assertSame([], Configuration::fromArray($parsed)->documents);
+            self::assertSame([], Configuration::fromArray($parsed)->routes);
+            self::assertSame(['endpoints' => (array) $template->data()['endpoints']], $parsed);
             foreach ((array) $template->data()['endpoints'] as $entry) {
-                self::assertSame(['enabled' => false], $entry);
+                $expected = $profile === Profile::Redirects ? ['enabled' => false, 'mode' => 'redirect'] : ['enabled' => false];
+                self::assertSame($expected, $entry);
             }
         }
     }

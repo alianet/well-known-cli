@@ -5,26 +5,26 @@ Run `vendor/bin/well-known COMMAND --help` for option syntax.
 | Command | Options and behavior |
 | --- | --- |
 | `commands` | List available commands. Also the default when invoked without a command. |
-| `list` | List offline IANA entries and vendor extensions. Use `--format=json` for structured output. |
-| `describe ID` | Show the entry for an exact registry suffix. Supports `--format=json`. |
+| `list` | List offline IANA entries and vendor extensions with Core levels, modes and paths. Use `--format=json` for structured output. |
+| `describe ID` | Show the entry and capabilities for an exact registry suffix. Concrete-only IDs prompt for `--capability`. Supports `--format=json`. |
 | `describe ID --capability` | Show an exact concrete resource profile, its managed Core modes and optional registration link. Requires Core with the resource capability API. Supports `--format=json`. |
 | `search TERM` | Find suffixes containing a case-insensitive substring. Supports `--format=json`. |
 | `registry:info` | Summarize the bundled catalog (L0) and static definitions. Supports `--format=json`. |
 | `init` | Print a disabled template. Specify exactly one of `--full` and `--profile=NAME`. Use `--format=json` for JSON or `--schema` for the template schema. |
 | `profile [NAME]` | List profiles or print a named disabled template. Supports `--format=json`. |
-| `validate` | Validate enabled documents from `--config=FILE`. Add `--origin=PUBLIC_ORIGIN` to assess static publication. Use `--mode=dynamic` for HTTP publishing assessment and `--strict` to fail on warnings. |
+| `validate` | Validate documents and redirects from `--config=FILE`. Add `--origin=PUBLIC_ORIGIN` to assess static publication. Use `--mode=dynamic` for HTTP publishing assessment and `--strict` to fail on warnings. |
 | `render ID` | Write the rendered bytes for an enabled endpoint from `--config=FILE` to stdout. |
 | `generate` | Publish managed files. Use repeatable `--only=ID` to select endpoints. `--dry-run`, `--diff` and `--check` are read-only. `--force` returns 2. |
 | `status` | Show pending publication and cleanup changes. |
 | `clean` | Remove stale managed files. `--dry-run` previews cleanup. |
-| `server-config apache\|nginx` | Print a static server snippet for `--config=FILE` and `--origin=PUBLIC_ORIGIN`. Opt in to the legacy security.txt redirect with `--legacy-security-redirect`. |
-| `inspect HTTPS_URL` | Check enabled static resources from `--config=FILE`. `--configured-only` selects the supported scope. Repeat `--optional=ID` to treat that endpoint's 404 or 410 as informational. Supports `--format=json`. |
+| `server-config apache\|nginx` | Print exact document and redirect rules for `--config=FILE` and `--origin=PUBLIC_ORIGIN`. Opt in to the legacy security.txt redirect with `--legacy-security-redirect`. |
+| `inspect HTTPS_URL` | Check document responses and configured redirects from `--config=FILE`. `--configured-only` selects the supported scope. Repeat `--optional=ID` to treat that endpoint's 404 or 410 as informational. Supports `--format=json`. |
 | `doctor` | Report local capabilities and assess an optional `--config=FILE`. Accepts the same assessment options as `validate` and supports `--format=json`. |
 | `configure ID` | Preview updating endpoint fields in `--config=FILE`. Supply `--settings=JSON` or enter the object at the prompt. Supports `--format=json`. |
 | `enable ID` | Preview enabling and validating the endpoint in `--config=FILE`. Supports `--format=json`. |
 | `disable ID` | Preview disabling the endpoint in `--config=FILE`. Supports `--format=json`. |
 | `config:diff CANDIDATE` | Compare `--config=FILE` with another local configuration. Supports `--format=json`. |
-| `config:upgrade` | Preview adding missing static definitions as disabled entries to `--config=FILE`. Supports `--format=json`. |
+| `config:upgrade` | Preview adding missing documents and redirects as disabled entries to `--config=FILE`. Supports `--format=json`. |
 
 For `generate`, `status` and `clean`, supply `--config=FILE`,
 `--origin=PUBLIC_ORIGIN`, `--output=PUBLIC_ROOT` and `--state-dir=PRIVATE_DIR`.
@@ -52,8 +52,7 @@ Production readiness: unverified
 ```
 
 `validate --mode=dynamic --origin=https://example.com` accepts this
-configuration for HTTP publishing. The CLI configuration remains a static
-template. Selecting an assessment mode does not change it. `generate` and
+configuration for HTTP publishing. Document generation remains static. Selecting an assessment mode does not change it. `generate` and
 its dry run still reject the path with exit 2. `doctor --format=json` includes
 an `assessments` list with per-resource statuses and diagnostics when a
 configuration is supplied. `--strict` is a warning-as-error switch for
@@ -61,9 +60,10 @@ configuration is supplied. `--strict` is a warning-as-error switch for
 assessed. A preview can be locally accepted while the strict local checks
 fail. Production readiness is always unverified by these commands.
 
-Earlier compatible versions of Core retain legacy validation and field-only
-doctor behavior. Upgrade Core to use dynamic assessment, mode-aware static
-diagnostics and contextual doctor output.
+[Discovery redirects](../README.md#discovery-redirects) require Core with
+`RedirectRoute`. Use `init --profile=redirects --authoring-schema` for editable
+settings. Supply only `location` to `configure`. Use `--origin` with `doctor`
+to include redirect assessments. WebFinger requires an application provider.
 
 For nonempty plans, `server-config` requires a Core version that provides
 static response policies. See the [static server instructions](../README.md#apache-and-nginx-configuration)

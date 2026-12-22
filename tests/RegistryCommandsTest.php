@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Alianet\WellKnownCli\Tests;
 
+use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Registry\Registry;
+use Alianet\WellKnownCli\Profile;
 use PHPUnit\Framework\TestCase;
 
 final class RegistryCommandsTest extends TestCase
@@ -54,6 +56,103 @@ final class RegistryCommandsTest extends TestCase
             "corePublicationModes: static, dynamic\n",
             $this->runCli('describe', 'jwks.json', '--capability')[0],
         );
+    }
+
+    public function testResourceCoverage(): void
+    {
+        $profiles = [];
+        foreach (Profile::cases() as $profile) {
+            array_push($profiles, ...array_column($profile->definitions(), 'value'));
+        }
+
+        $template = $this->runCli('init', '--full', '--format=json')[0];
+        $schema = $this->runCli('init', '--full', '--authoring-schema')[0];
+        $list = $this->runCli('list')[0];
+        foreach (ResourceCatalog::all() as $resource) {
+            $id = $resource->id;
+            [$output, $errors, $status] = $this->runCli('describe', $id, '--capability', '--format=json');
+            self::assertSame(0, $status, $errors);
+            $row = json_decode($output, true, flags: \JSON_THROW_ON_ERROR);
+            self::assertIsArray($row);
+            self::assertSame($resource->implementationLevel, $row['implementationLevel']);
+            self::assertSame(array_column($resource->publicationModes(), 'value'), $row['corePublicationModes']);
+            self::assertNotEmpty($row['specificationReference']);
+            self::assertFileExists(\dirname(__DIR__) . '/docs/standards/' . str_replace('/', '-', $id) . '.md');
+
+            if ($resource->publicationModes() === [] || $id === 'webfinger') {
+                self::assertStringNotContainsString('"' . $id . '"', $template);
+                if ($id === 'webfinger') {
+                    self::assertStringContainsString('application provider', $output);
+                }
+
+                continue;
+            }
+
+            self::assertContains($id, $profiles);
+            self::assertStringContainsString('"' . $id . '":', $template);
+            self::assertStringContainsString('"' . $id . '":', $schema);
+            if ($id === 'jwks.json') {
+                continue;
+            }
+
+            self::assertStringContainsString($resource->basePath, $list);
+        }
+    }
+
+    public function testSuffixHintsAndMatrixPaths(): void
+    {
+        foreach (['jwks.json', 'matrix/client', 'matrix/server'] as $id) {
+            [$out, $error, $exit] = $this->runCli('describe', $id);
+            self::assertSame(2, $exit);
+            self::assertSame('', $out);
+            self::assertStringContainsString('describe ' . $id . ' --capability', $error);
+        }
+
+        $matrix = json_decode($this->runCli('describe', 'matrix', '--format=json')[0], true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($matrix);
+        self::assertSame('L0', $matrix['catalogLevel']);
+        self::assertSame('L2', $matrix['implementationLevel']);
+        self::assertSame(['static', 'dynamic'], $matrix['corePublicationModes']);
+        self::assertSame(['/.well-known/matrix/client', '/.well-known/matrix/server'], $matrix['basePaths']);
+    }
+
+    public function testRedirectValidationAndServerOutput(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'wk');
+        self::assertIsString($file);
+        $config = $file . '.json';
+        self::assertTrue(rename($file, $config));
+        try {
+            $option = '--config=' . $config;
+            file_put_contents($config, '{"endpoints":{"caldav":{"enabled":true,"mode":"redirect","location":"/dav"}}}');
+            foreach (['doctor', 'validate'] as $command) {
+                self::assertSame(0, $this->runCli($command, $option)[2]);
+                self::assertSame(0, $this->runCli($command, $option, '--origin=https://example.com')[2]);
+                self::assertSame(1, $this->runCli($command, $option, '--origin=http://localhost:8080')[2]);
+                foreach (['development', 'testing'] as $profile) {
+                    $args = [$command, $option, '--origin=http://localhost:8080', '--validation-profile=' . $profile];
+                    self::assertSame(0, $this->runCli(...$args)[2]);
+                    self::assertSame(1, $this->runCli(...[...$args, '--strict'])[2]);
+                }
+            }
+
+            self::assertSame(2, $this->runCli('render', 'caldav', $option)[2]);
+            foreach (['apache', 'nginx'] as $server) {
+                $args = ['server-config', $server, $option, '--origin=https://example.com'];
+                [$out, $error, $exit] = $this->runCli(...$args);
+                self::assertSame(0, $exit, $error);
+                self::assertStringContainsString('GET|HEAD|OPTIONS|PROPFIND', $out);
+                self::assertStringContainsString('307', $out);
+                self::assertSame(2, $this->runCli('server-config', $server, $option, '--origin=http://localhost')[2]);
+            }
+
+            file_put_contents($config, '{"endpoints":{"caldav":{"enabled":true,"mode":"redirect","location":"/$host"}}}');
+            self::assertSame(2, $this->runCli('server-config', 'nginx', $option, '--origin=https://example.com')[2]);
+            file_put_contents($config, '{"endpoints":{"webfinger":{"enabled":false}}}');
+            self::assertStringContainsString('application service', $this->runCli('validate', $option)[1]);
+        } finally {
+            unlink($config);
+        }
     }
 
     public function testCommandDiscoveryRemainsAvailable(): void

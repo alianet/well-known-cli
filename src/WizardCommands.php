@@ -5,18 +5,17 @@ declare(strict_types=1);
 namespace Alianet\WellKnownCli;
 
 use Alianet\WellKnown\Capability\PublicationMode;
+use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Document\Standard;
 use Alianet\WellKnown\Document\ValidationProfile;
 use Alianet\WellKnown\Http\Origin;
 use Alianet\WellKnown\Publication\AssessmentStatus;
 use Alianet\WellKnown\Publication\PublicationAssessment;
-use Alianet\WellKnown\Publication\PublicationAssessor;
 use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Alianet\WellKnownCli\Inspection\Inspector;
-use DateTimeImmutable;
 use InvalidArgumentException;
 use JsonException;
 use Symfony\Component\Console\Application;
@@ -36,7 +35,7 @@ final readonly class WizardCommands
 
     public function register(Application $application): void
     {
-        $inspect = $this->command('inspect', 'Check configured static endpoints over HTTPS.')
+        $inspect = $this->command('inspect', 'Check configured documents and redirects over HTTPS.')
             ->addArgument('origin', InputArgument::REQUIRED)
             ->addOption('configured-only', null, InputOption::VALUE_NONE, 'Limit checks to configured endpoints.')
             ->addOption(
@@ -139,23 +138,30 @@ final readonly class WizardCommands
 
         $configuration = Configuration::fromArray($this->load($input->getOption('config')));
         $plan = PublicationPlan::fromConfiguration($configuration, $origin);
-        $optionalPaths = [];
-        $optional = $input->getOption('optional');
-        if (\is_array($optional)) {
-            foreach ($optional as $id) {
-                if (!\is_string($id) || !isset($configuration->documents[$id])) {
-                    throw new InvalidArgumentException('Optional endpoints must be configured and enabled.');
-                }
-
-                $standard = Standard::from($id);
-                $optionalPaths[] = substr($standard->publicationPath($configuration->documents[$id], $origin), 1);
-            }
-        }
-
-        $rows = $plan->files === [] ? [] : ($this->inspector ?? Inspector::native())->inspect($plan, $optionalPaths);
+        $redirects = PublicationChecks::redirects($configuration, $origin);
+        $optionalPaths = self::optionalPaths($input, $configuration);
+        $rows = $plan->files === [] && $redirects === []
+            ? [] : ($this->inspector ?? Inspector::native())->inspectEndpoints($plan, $optionalPaths, $redirects);
         $success = array_diff(array_column($rows, 'result'), ['ok', 'missing_optional']) === [];
 
         return [['origin' => $plan->origin, 'endpoints' => $rows], $success];
+    }
+
+    /** @return list<string> */
+    private static function optionalPaths(InputInterface $input, Configuration $configuration): array
+    {
+        $optional = $input->getOption('optional');
+        $paths = [];
+        foreach (\is_array($optional) ? $optional : [] as $id) {
+            if (!\is_string($id) || (!isset($configuration->documents[$id]) && !isset($configuration->routes[$id]))) {
+                throw new InvalidArgumentException('Optional endpoints must be configured and enabled.');
+            }
+
+            // PublicationPlan has already rejected non-root discovery identifiers.
+            $paths[] = substr(ResourceCatalog::get($id)->basePath ?? '', 1);
+        }
+
+        return $paths;
     }
 
     /** @return array{array<string, mixed>, bool} */
@@ -197,11 +203,11 @@ final readonly class WizardCommands
         $profile = $input->getOption('validation-profile');
         $profile = (\is_string($profile) ? ValidationProfile::tryFrom($profile) : null)
             ?? throw new InvalidArgumentException('Unknown validation profile.');
-        return self::assessDocuments($configuration, $origin, PublicationMode::from($mode), $profile);
+        return self::assessEndpoints($configuration, $origin, PublicationMode::from($mode), $profile);
     }
 
     /** @return array{string, list<string>, list<PublicationAssessment>, bool} */
-    private static function assessDocuments(
+    private static function assessEndpoints(
         Configuration $configuration,
         ?string $origin,
         PublicationMode $mode,
@@ -210,9 +216,7 @@ final readonly class WizardCommands
         $issues = [];
         $assessments = [];
         $warnings = false;
-        $now = new DateTimeImmutable();
-        foreach ($configuration->documents as $id => $document) {
-            $assessment = PublicationAssessor::document($document, $origin, $mode, $profile, $now);
+        foreach (PublicationChecks::assessments($configuration, $origin, $mode, $profile) as $id => $assessment) {
             $assessments[] = $assessment;
             $warnings = $warnings || $assessment->hasWarnings();
             $status = $origin === null ? $assessment->document : $assessment->publication;
@@ -257,13 +261,8 @@ final readonly class WizardCommands
         }
 
         if ($name === 'config:upgrade') {
-            foreach (Standard::cases() as $standard) {
-                if (\array_key_exists($standard->id(), $endpoints)) {
-                    continue;
-                }
-
-                $endpoints[$standard->id()] = ['enabled' => false];
-            }
+            $template = new ConfigurationTemplate([...ResourceCatalog::staticDocuments(), ...Profile::Redirects->definitions()]);
+            $endpoints += (array) $template->data()['endpoints'];
         } else {
             $endpoints = $this->updateEndpoint($command, $name, $input, $errors, $endpoints);
         }
@@ -285,22 +284,26 @@ final readonly class WizardCommands
         array $endpoints,
     ): array {
         $id = $input->getArgument('id');
-        $standard = \is_string($id) ? Standard::tryFrom($id) : null;
-        if ($standard === null) {
-            throw new InvalidArgumentException('Unknown static endpoint.');
+        $resource = \is_string($id) ? ResourceCatalog::get($id) : null;
+        if ($resource === null || $resource->publicationModes() === []) {
+            throw new InvalidArgumentException('Unknown configurable endpoint.');
         }
 
-        $id = $standard->id();
+        $id = $resource->id;
         $existing = \array_key_exists($id, $endpoints) ? $endpoints[$id] : ['enabled' => false];
         if (!\is_array($existing)) {
             throw new InvalidArgumentException('Expected an endpoint settings mapping.');
         }
 
         $updated = match ($name) {
-            'configure' => array_replace($existing, $this->settings($command, $input, $errors, $standard)),
+            'configure' => array_replace($existing, $this->settings($command, $input, $errors, $resource->specificationReference)),
             default => array_replace($existing, ['enabled' => $name === 'enable']),
         };
-        self::validateUpdate($standard, $updated);
+        if (\in_array(PublicationMode::Redirect, $resource->publicationModes(), true)) {
+            $updated += ['mode' => 'redirect'];
+        }
+
+        self::validateUpdate($id, $updated);
 
         $endpoints[$id] = $updated;
 
@@ -308,11 +311,10 @@ final readonly class WizardCommands
     }
 
     /** @param array<array-key, mixed> $updated */
-    private static function validateUpdate(Standard $standard, array $updated): void
+    private static function validateUpdate(string $id, array $updated): void
     {
-        $id = $standard->id();
         $document = Configuration::fromArray(['endpoints' => [$id => $updated]])->documents[$id] ?? null;
-        if ($document === null || $standard->validate($document)->isValid()) {
+        if ($document === null || Standard::from($id)->validate($document)->isValid()) {
             return;
         }
 
@@ -324,11 +326,11 @@ final readonly class WizardCommands
         Command $command,
         InputInterface $input,
         OutputInterface $errors,
-        Standard $standard,
+        string $reference,
     ): array {
         $value = $input->getOption('settings');
         if ($value === null && $input->isInteractive()) {
-            $question = new Question('Enter a JSON settings object. Reference ' . $standard->reference() . "\n");
+            $question = new Question('Enter a JSON settings object. Reference ' . $reference . "\n");
             $helper = $command->getHelper('question');
             if ($helper instanceof QuestionHelper) {
                 $value = $helper->ask($input, $errors, $question);
@@ -342,7 +344,7 @@ final readonly class WizardCommands
         $settings = json_decode($value, true, flags: \JSON_THROW_ON_ERROR);
         if (!\is_array($settings) || \array_key_exists('enabled', $settings) || \array_key_exists('mode', $settings)) {
             throw new InvalidArgumentException(
-                'Supply document fields only. Use enable or disable to change activation.',
+                'Supply endpoint fields only. Use enable or disable to change activation.',
             );
         }
 
