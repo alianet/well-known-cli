@@ -37,6 +37,16 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
+    public function testInspectIcDomains(): void
+    {
+        $this->checkFileBytes(
+            'ic-domains',
+            "app.example.com\nwww.example.com\n",
+            'text/plain; charset=utf-8',
+            ['domains' => ['app.example.com', 'www.example.com']],
+        );
+    }
+
     public function testInspectCsvm(): void
     {
         $this->checkFileBytes(

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Support Internet Computer custom domains at `/.well-known/ic-domains` (L2).
 - Support CSV metadata location templates at `/.well-known/csvm` (L2).
 
 - Support RFC 7072 reputation query templates at `/.well-known/repute-template` (L2).

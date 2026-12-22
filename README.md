@@ -123,6 +123,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/coap` | CoAP over WebSockets. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/coap.md) |
 | `/.well-known/csvm` | Ordered URI templates for CSV metadata discovery. | L2 | C0 | Static | Fields | [Guide](docs/standards/csvm.md) |
 | `/.well-known/cyclic-trigger/go` | Parameterless activation of an application workload. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/cyclic-trigger.md) |
+| `/.well-known/ic-domains` | Custom domains for an Internet Computer canister. | L2 | C0 | Static | Fields | [Guide](docs/standards/ic-domains.md) |
 | `/.well-known/looking-glass/v1/{command}` | Application-provided network diagnostics in JSend JSON. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/looking-glass.md) |
 | `/.well-known/masque` | External UDP and IP proxy over HTTP Datagrams. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/masque.md) |
 | `/.well-known/mercure` | External hub for Server-Sent Events and publications. | L0 | C0 | Proxy | Service map | [Guide](docs/standards/mercure.md) |
@@ -230,7 +231,7 @@ profiles to opt in to a distinct set of disabled entries.
 | --- | --- |
 | `identity` | `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
 | `matrix` | `matrix/client`, `matrix/server` |
-| `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm` |
+| `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm`, `ic-domains` |
 | `redirects` | `caldav`, `carddav`, `change-password` |
 
 ## Configuration adapter
