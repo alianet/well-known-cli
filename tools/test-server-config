@@ -38,6 +38,7 @@ $endpoints = [
     'caldav' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/dav/calendar'],
     'carddav' => ['enabled' => true, 'mode' => 'redirect', 'location' => 'https://dav.example.org/contacts?x=1&y=2'],
     'change-password' => ['enabled' => true, 'mode' => 'redirect', 'location' => '/account/password'],
+    'dnt-policy.txt' => ['enabled' => true, 'content' => file_get_contents('/cli/tests/Fixtures/dnt-policy-1.0.txt')],
     'privacy-sandbox-attestations.json' => [
         'enabled' => true,
         'mediaType' => 'application/json',
@@ -479,6 +480,10 @@ PHP
     request 404 /.well-known/est/%2569tem
     request 400 /.well-known/est/devices/%63acerts
     request 404 /.well-known/est-other/item
+    request 200 /.well-known/dnt-policy.txt
+    cmp "$fixture/body" "$project/tests/Fixtures/dnt-policy-1.0.txt"
+    grep -Fiqx "Content-Type: text/plain"$'\r' "$fixture/headers"
+    request 404 /.well-known/dnt-policy.txt/extra
     request 200 /.well-known/privacy-sandbox-attestations.json
     cmp "$fixture/body" "$project/tests/attestations.json"
     request 404 /.well-known/privacy-sandbox-attestations.json/extra
@@ -535,7 +540,7 @@ def request(method, path):
     return int(status.split()[1]), headers, body
 
 for resource in ('caldav', 'carddav', 'change-password', 'api-catalog', 'matrix/client', 'matrix/server', 'nostr.json', 'gpc.json',
-                 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
+                 'dnt-policy.txt', 'mud', 'tpcd/grace-period.json', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'oauth-protected-resource'):
     if resource not in dynamic:
         continue
     for method in ('GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'POST'):

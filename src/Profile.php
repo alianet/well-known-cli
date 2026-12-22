@@ -29,7 +29,7 @@ enum Profile: string
         self::Identity->value => ['did.json', 'jwks.json', 'microsoft-identity-association.json', 'nostr.json', 'webauthn'],
         self::Matrix->value => ['matrix/client', 'matrix/server'],
         self::Publishing->value => ['tdmrep.json'],
-        self::Website->value => ['security.txt', 'gpc.json'],
+        self::Website->value => ['security.txt', 'gpc.json', 'dnt-policy.txt'],
         self::Security->value => ['security.txt', 'http-opportunistic', 'mud', 'privacy-sandbox-attestations.json', 'related-website-set.json', 'tpcd/grace-period.json'],
         self::Mobile->value => ['apple-app-site-association', 'assetlinks.json'],
         self::Mail->value => ['mta-sts.txt'],

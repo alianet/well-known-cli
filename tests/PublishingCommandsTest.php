@@ -38,6 +38,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/stun-key',
             '/public/.well-known/thread',
             '/public/.well-known/hoba',
+            '/public/.well-known/dnt-policy.txt',
             '/public/.well-known/mud',
             '/public/.well-known/privacy-sandbox-attestations.json',
             '/public/.well-known/related-website-set.json',
@@ -92,6 +93,30 @@ final class PublishingCommandsTest extends TestCase
     {
         $body = (string) file_get_contents(__DIR__ . '/attestations.json');
         $this->checkFile('privacy-sandbox-attestations.json', 'deprecated', $body . "\r\n");
+    }
+
+    public function testDntPolicy(): void
+    {
+        $id = 'dnt-policy.txt';
+        $body = file_get_contents(__DIR__ . '/Fixtures/dnt-policy-1.0.txt');
+        self::assertIsString($body);
+        self::assertStringContainsString($id, $this->runCli('init', '--profile=website', '--format=json')[0]);
+        self::assertStringContainsString('permanent', $this->runCli('describe', $id)[0]);
+        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'content' => $body]]);
+        $host = '--origin=https://example.com';
+        self::assertSame(0, $this->runCli('validate', $config, $host)[2]);
+        self::assertSame([$body, '', 0], $this->runCli('render', $id, $config));
+        self::assertSame(0, $this->publish('generate')[2]);
+        self::assertSame($body, file_get_contents($this->root . '/public/.well-known/' . $id));
+        foreach (['nginx', 'apache'] as $server) {
+            [$snippet, $errors, $code] = $this->runCli('server-config', $server, $config, $host);
+            self::assertSame(0, $code, $errors);
+            self::assertStringContainsString('text/plain', $snippet);
+        }
+        $this->configure([$id => ['enabled' => true, 'content' => '-----BEGIN PRIVATE KEY-----']]);
+        [$output, $errors, $code] = $this->runCli('render', $id, $config);
+        self::assertNotSame(0, $code);
+        self::assertStringNotContainsString('PRIVATE KEY', $output . $errors);
     }
 
     public function testMudFile(): void

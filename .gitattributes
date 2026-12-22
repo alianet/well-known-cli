@@ -16,3 +16,5 @@
 /tests export-ignore
 /tools export-ignore
 /vendor export-ignore
+
+/tests/Fixtures/dnt-policy-1.0.txt binary

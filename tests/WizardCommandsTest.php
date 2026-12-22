@@ -37,6 +37,13 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes('tpcd/grace-period.json', (string) file_get_contents(__DIR__ . '/grace-period.json'));
     }
 
+    public function testInspectDntPolicy(): void
+    {
+        $body = file_get_contents(__DIR__ . '/Fixtures/dnt-policy-1.0.txt');
+        self::assertIsString($body);
+        $this->checkFileBytes('dnt-policy.txt', $body, 'text/plain');
+    }
+
     public function testInspectMudFile(): void
     {
         file_put_contents($this->path, '{"endpoints":{"mud":{"enabled":true,"mediaType":"application/mud+json","content":"{}"}}}');
@@ -242,15 +249,15 @@ final class WizardCommandsTest extends TestCase
         return new ApplicationTester($application);
     }
 
-    private function checkFileBytes(string $id, string $body): void
+    private function checkFileBytes(string $id, string $body, string $type = 'application/json'): void
     {
         file_put_contents($this->path, json_encode(['endpoints' => [$id => [
-            'enabled' => true, 'mediaType' => 'application/json', 'content' => $body,
+            'enabled' => true, 'content' => $body, ...($type === 'text/plain' ? [] : ['mediaType' => $type]),
         ]]], \JSON_THROW_ON_ERROR));
         foreach ([$body, $body . ' '] as $code => $bytes) {
             $tester = $this->tester(new Inspector(
                 static fn(): array => ['93.184.216.34'],
-                static fn(): Response => new Response(200, ['content-type' => ['application/json'], 'cache-control' => ['no-store']], $bytes),
+                static fn(): Response => new Response(200, ['content-type' => [$type], 'cache-control' => ['no-store']], $bytes),
             ));
             self::assertSame($code, $tester->run([
                 'command' => 'inspect', 'origin' => 'https://example.com', '--config' => $this->path,
