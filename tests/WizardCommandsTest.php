@@ -34,6 +34,25 @@ final class WizardCommandsTest extends TestCase
         unlink($this->path);
     }
 
+    public function testInspectOpenIdFederation(): void
+    {
+        $id = 'openid-federation';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with OpenID Federation.');
+        }
+        $guide = (string) file_get_contents(__DIR__ . '/../docs/standards/openid-federation.md');
+        if (preg_match('/```json\R(.*?)```/s', $guide, $matches) !== 1) {
+            self::fail('Missing OpenID Federation example.');
+        }
+        /** @var array{endpoints: array<string, array<string, mixed>>} $config */
+        $config = json_decode($matches[1], true, flags: \JSON_THROW_ON_ERROR);
+        $fields = $config['endpoints'][$id];
+        unset($fields['enabled']);
+        $body = $fields['content'];
+        self::assertIsString($body);
+        $this->checkFileBytes($id, $body, 'application/entity-statement+jwt', $fields);
+    }
+
     public function testInspectDidConfiguration(): void
     {
         $id = 'did-configuration.json';

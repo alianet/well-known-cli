@@ -34,6 +34,10 @@ final class StandardGuidesTest extends TestCase
             $anchor = '- [`did.json`](did.json.md)';
             $expectedIndex = str_replace($anchor, "- [`did-configuration.json`](did-configuration.json.md)\n" . $anchor, $expectedIndex);
         }
+        if (ResourceCatalog::get('openid-federation') === null) {
+            $anchor = '- [`openid-configuration`](openid-configuration.md)';
+            $expectedIndex = str_replace($anchor, $anchor . "\n- [`openid-federation`](openid-federation.md)", $expectedIndex);
+        }
         self::assertSame($expectedIndex, self::markdown("$root/$index"));
         $expected = self::catalog($core);
         $actual = self::catalog($root);

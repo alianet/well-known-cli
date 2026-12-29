@@ -25,6 +25,7 @@ final class PublishingCommandsTest extends TestCase
     protected function tearDown(): void
     {
         $files = [
+            '/public/.well-known/openid-federation',
             '/public/.well-known/did-configuration.json',
             '/public/.well-known/ssf-configuration',
             '/public/.well-known/uma2-configuration',
@@ -89,6 +90,29 @@ final class PublishingCommandsTest extends TestCase
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testOpenIdFederation(): void
+    {
+        $id = 'openid-federation';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with OpenID Federation.');
+        }
+        $guide = (string) file_get_contents(__DIR__ . '/../docs/standards/openid-federation.md');
+        if (preg_match('/```json\R(.*?)```/s', $guide, $matches) !== 1) {
+            self::fail('Missing OpenID Federation example.');
+        }
+        /** @var array{endpoints: array<string, array<string, mixed>>} $config */
+        $config = json_decode($matches[1], true, flags: \JSON_THROW_ON_ERROR);
+        $fields = $config['endpoints'][$id];
+        unset($fields['enabled']);
+        $body = $fields['content'];
+        self::assertIsString($body);
+        $this->checkPublication($id, $fields, $body, 'no-store', 'provisional', 'identity', 'application/entity-statement+jwt');
+        $config = $this->configure([$id => ['enabled' => true, 'content' => $body . '.invalid']]);
+        [$out, $error, $code] = $this->runCli('render', $id, '--config=' . $config);
+        self::assertSame(1, $code);
+        self::assertStringNotContainsString($body, $out . $error);
     }
 
     public function testDidConfiguration(): void
