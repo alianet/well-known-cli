@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a disabled identity template for the [Privacy Pass issuer directory](docs/standards/private-token-issuer-directory.md).
+
 - Add OpenID Federation to the identity profile and document JWT publication.
 
 - Add opt-in [DID Configuration](docs/standards/did-configuration.json.md) for domain linkage credentials.

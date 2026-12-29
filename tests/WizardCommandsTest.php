@@ -71,6 +71,21 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes($id, $body, fields: $fields);
     }
 
+    public function testInspectPrivateTokenIssuerDirectory(): void
+    {
+        $id = 'private-token-issuer-directory';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with Privacy Pass directory support.');
+        }
+        $fields = [
+            'issuer-request-uri' => '/request',
+            'token-keys' => [['token-type' => 1, 'token-key' => 'A6qHyiK-iwU3jrHHHvMgrXRuHTtii6ebmFn3QeCCVCo4VQLyXb9VKWw6VF44cnYKtw==']],
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $type = 'application/private-token-issuer-directory';
+        $this->checkFileBytes($id, $body, $type, $fields, 'public, max-age=300');
+    }
+
     public function testInspectSsfConfiguration(): void
     {
         $id = 'ssf-configuration';

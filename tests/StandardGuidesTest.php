@@ -38,6 +38,10 @@ final class StandardGuidesTest extends TestCase
             $anchor = '- [`openid-configuration`](openid-configuration.md)';
             $expectedIndex = str_replace($anchor, $anchor . "\n- [`openid-federation`](openid-federation.md)", $expectedIndex);
         }
+        if (ResourceCatalog::get('private-token-issuer-directory') === null) {
+            $anchor = '- [`openid-federation`](openid-federation.md)';
+            $expectedIndex = str_replace($anchor, $anchor . "\n- [`private-token-issuer-directory`](private-token-issuer-directory.md)", $expectedIndex);
+        }
         self::assertSame($expectedIndex, self::markdown("$root/$index"));
         $expected = self::catalog($core);
         $actual = self::catalog($root);

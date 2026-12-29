@@ -25,7 +25,7 @@ enum Profile: string
     case Redirects = 'redirects';
 
     private const array ENDPOINT_IDS = [
-        self::Identity->value => ['did-configuration.json', 'did.json', 'jwks.json', 'jwt-vc-issuer', 'microsoft-identity-association.json', 'nostr.json', 'openid-federation', 'webauthn'],
+        self::Identity->value => ['did-configuration.json', 'did.json', 'jwks.json', 'jwt-vc-issuer', 'microsoft-identity-association.json', 'nostr.json', 'openid-federation', 'private-token-issuer-directory', 'webauthn'],
         self::Matrix->value => ['matrix/client', 'matrix/server'],
         self::Publishing->value => ['tdmrep.json', 'trust.txt', 'probing.txt', 'repute-template', 'csvm', 'ic-domains', 'terraform.json', 'traffic-advice', 'open-resource-discovery'],
         self::Website->value => ['security.txt', 'gpc.json', 'dnt-policy.txt'],

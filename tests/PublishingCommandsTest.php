@@ -27,6 +27,7 @@ final class PublishingCommandsTest extends TestCase
         $files = [
             '/public/.well-known/openid-federation',
             '/public/.well-known/did-configuration.json',
+            '/public/.well-known/private-token-issuer-directory',
             '/public/.well-known/ssf-configuration',
             '/public/.well-known/uma2-configuration',
             '/public/.well-known/jwt-vc-issuer',
@@ -132,6 +133,21 @@ final class PublishingCommandsTest extends TestCase
         $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
         $this->checkPublication($id, $fields, $body, 'no-store', 'provisional', profile: 'identity', mediaType: 'application/json');
         self::assertSame(1, $this->runCli('validate', '--config=' . $this->root . '/config.json', '--origin=https://other.example')[2]);
+    }
+
+    public function testPrivateTokenIssuerDirectory(): void
+    {
+        $id = 'private-token-issuer-directory';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with Privacy Pass directory support.');
+        }
+        $fields = [
+            'issuer-request-uri' => '/request',
+            'token-keys' => [['token-type' => 1, 'token-key' => 'A6qHyiK-iwU3jrHHHvMgrXRuHTtii6ebmFn3QeCCVCo4VQLyXb9VKWw6VF44cnYKtw==']],
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $type = 'application/private-token-issuer-directory';
+        $this->checkPublication($id, $fields, $body, 'public, max-age=300', profile: 'identity', mediaType: $type);
     }
 
     public function testSsfConfiguration(): void
