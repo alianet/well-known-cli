@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Alianet\WellKnownCli\Tests;
 
 use Alianet\WellKnown\Capability\RegistryCoverage;
+use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Registry\Registry;
+use Alianet\WellKnown\StaticPublishing\PublicationPlan;
+use Alianet\WellKnown\Wire\ParseContext;
+use Alianet\WellKnownCli\Inspection\InspectionException;
 use Alianet\WellKnownCli\Inspection\Inspector;
 use Alianet\WellKnownCli\Inspection\Response;
 use Alianet\WellKnownCli\WizardCommands;
@@ -69,7 +73,11 @@ final class WizardCommandsTest extends TestCase
         }
         $fields = ['issuer' => 'https://example.com', 'jwks_uri' => 'https://example.com/keys'];
         $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
-        $this->checkFileBytes('jwt-vc-issuer', $body, fields: $fields, cache: 'public, max-age=300');
+        file_put_contents($this->path, json_encode(['endpoints' => [
+            'jwt-vc-issuer' => ['enabled' => true, ...$fields],
+        ]], \JSON_THROW_ON_ERROR));
+        $headers = ['content-type' => ['application/json'], 'cache-control' => ['public, max-age=300']];
+        $this->checkInspection('.well-known/jwt-vc-issuer', [new Response(200, $headers, $body)], 'ok', 'parsed');
     }
 
     public function testInspectJsonFilesDetectsOneExtraByte(): void
@@ -361,6 +369,130 @@ final class WizardCommandsTest extends TestCase
             self::assertStringNotContainsString('/mercure', $tester->getDisplay());
             self::assertStringNotContainsString('appspecific', $tester->getDisplay());
             self::assertStringNotContainsString('/dav', $tester->getDisplay());
+        }
+    }
+
+    public function testWireAssessesOnlyTheFinalDocument(): void
+    {
+        $config = ['endpoints' => ['gpc.json' => ['enabled' => true, 'gpc' => true, 'lastUpdate' => '2026-01-01']]];
+        file_put_contents($this->path, json_encode($config, \JSON_THROW_ON_ERROR));
+        $plan = PublicationPlan::fromConfiguration(Configuration::fromArray($config), 'https://example.com');
+        $path = '.well-known/gpc.json';
+        $body = $plan->files[$path]->body;
+        $headers = [
+            'content-type' => ['application/json'],
+            'cache-control' => [$plan->responsePolicies[$path]->successHeaders()['Cache-Control']],
+        ];
+        $hop = new Response(302, ['location' => ['/private-target']], 'invalid');
+        $this->checkInspection($path, [new Response(200, $headers, $body)], 'ok', 'parsed');
+        $this->checkInspection($path, [$hop, new Response(200, $headers, $body . ' ')], 'content_mismatch', 'parsed');
+        $this->checkInspection($path, [new Response(200, $headers, '{}')], 'content_mismatch', 'parsed', [
+            'unknown_gpc_support', 'unknown_gpc_date',
+        ]);
+        $this->checkInspection($path, [new Response(200, $headers, 'private-body')], 'content_mismatch', 'invalid', ['invalid_json']);
+        $this->checkInspection($path, [new Response(200, $headers, str_repeat('[', 33))], 'content_mismatch', 'limit_exceeded', ['depth_limit']);
+        $this->checkInspection($path, [new Response(200, ['content-type' => ['text/private']], $body)], 'mime_mismatch', 'unsupported', [
+            'unsupported_representation', 'unverified',
+        ], ['error.content-type.mismatch']);
+        $duplicate = ['content-type' => ['application/json', 'private-value']];
+        $this->checkInspection($path, [$hop, new Response(200, $duplicate, $body)], 'mime_mismatch', 'parsed', [], ['error.content-type.duplicate']);
+        $this->checkInspection($path, [new Response(200, [], $body)], 'mime_mismatch', 'parsed', [], ['error.content-type.missing']);
+        $this->checkInspection($path, [new Response(200, ['content-type' => ['application/json']], $body)], 'cache_control_mismatch', 'parsed');
+        foreach ([404, 410] as $status) {
+            $this->checkInspection($path, [new Response($status, [], 'invalid')], 'missing_optional', 'not_applicable');
+        }
+        $this->checkInspection($path, [new Response(500, [], 'invalid')], 'unexpected_status', 'not_applicable');
+        $this->checkInspection($path, [null], 'transport_error', 'not_applicable');
+    }
+
+    public function testWireRecommendationKeepsSuccessfulDeployment(): void
+    {
+        $body = 'https://{service}/{application}/{subject}{?assertion}';
+        file_put_contents($this->path, json_encode(['endpoints' => [
+            'repute-template' => ['enabled' => true, 'templates' => [$body]],
+        ]], \JSON_THROW_ON_ERROR));
+        $headers = ['content-type' => ['text/plain; charset=utf-8'], 'cache-control' => ['public, max-age=86400']];
+        $this->checkInspection('.well-known/repute-template', [new Response(200, $headers, $body)], 'ok', 'parsed', [], ['warning.expires.missing']);
+    }
+
+    public function testWireLimitFailsEvenWhenDeploymentMatches(): void
+    {
+        $body = '{"items":[' . str_repeat('0,', 8191) . '0]}';
+        file_put_contents($this->path, json_encode(['endpoints' => [
+            'mud' => ['enabled' => true, 'content' => $body, 'mediaType' => 'application/mud+json'],
+        ]], \JSON_THROW_ON_ERROR));
+        $headers = ['content-type' => ['application/mud+json'], 'cache-control' => ['no-store']];
+        $this->checkInspection('.well-known/mud', [new Response(200, $headers, $body)], 'ok', 'limit_exceeded', ['element_limit']);
+    }
+
+    public function testWireTextOpaqueAndRedirect(): void
+    {
+        $line = 'belongto=https://Group.example.org/';
+        file_put_contents($this->path, json_encode(['endpoints' => [
+            'trust.txt' => ['enabled' => true, 'records' => [$line]],
+        ]], \JSON_THROW_ON_ERROR));
+        $headers = ['content-type' => ['text/plain; charset=utf-8'], 'cache-control' => ['no-store']];
+        $this->checkInspection('.well-known/trust.txt', [new Response(200, $headers, $line . "\n")], 'ok', 'parsed');
+        $body = file_get_contents(__DIR__ . '/Fixtures/dnt-policy-1.0.txt');
+        self::assertIsString($body);
+        file_put_contents($this->path, json_encode(['endpoints' => [
+            'dnt-policy.txt' => ['enabled' => true, 'content' => $body],
+        ]], \JSON_THROW_ON_ERROR));
+        $headers['content-type'] = ['text/plain'];
+        $this->checkInspection('.well-known/dnt-policy.txt', [new Response(200, $headers, $body)], 'ok', 'opaque');
+        file_put_contents($this->path, '{"endpoints":{"caldav":{"enabled":true,"mode":"redirect","location":"/dav"}}}');
+        $redirect = new Response(307, ['location' => ['/dav'], 'cache-control' => ['no-cache']], 'invalid');
+        $this->checkInspection('.well-known/caldav', [$redirect], 'ok', 'not_applicable');
+    }
+
+    /**
+     * @param non-empty-list<Response|null> $responses
+     * @param list<string> $codes
+     * @param list<string> $headerCodes
+     */
+    private function checkInspection(string $path, array $responses, string $result, string $outcome, array $codes = [], array $headerCodes = []): void
+    {
+        $status = $responses[array_key_last($responses)]?->status;
+        $row = ['path' => '/' . $path, 'result' => $result, 'status' => $status];
+        $args = ['command' => 'inspect', 'origin' => 'https://example.com', '--config' => $this->path];
+        if ($result === 'missing_optional') {
+            $args['--optional'] = ['gpc.json'];
+        }
+
+        foreach (['json', 'text'] as $format) {
+            foreach ([false, true] as $wire) {
+                $dns = $gets = 0;
+                $tester = $this->tester(new Inspector(
+                    static function () use (&$dns): array {
+                        ++$dns;
+
+                        return ['93.184.216.34'];
+                    },
+                    static function () use (&$gets, $responses): Response {
+                        return $responses[$gets++] ?? throw new InspectionException('transport_error');
+                    },
+                ));
+                $exit = $tester->run($args + ['--format' => $format] + ($wire ? ['--wire' => true] : []));
+                if ($wire && !class_exists(ParseContext::class)) {
+                    self::assertSame([2, 0, 0], [$exit, $dns, $gets]);
+                    self::assertSame("The --wire option requires Core with the Wire document API.\n", $tester->getDisplay());
+                    continue;
+                }
+
+                $headers = ['outcome' => $outcome === 'not_applicable' ? 'not_applicable' : 'ok', 'codes' => $headerCodes];
+                if ($headerCodes !== []) {
+                    $headers['outcome'] = explode('.', $headerCodes[0])[0];
+                }
+                $expected = $wire ? $row + ['wire' => ['outcome' => $outcome, 'codes' => $codes, 'headers' => $headers]] : $row;
+                $json = json_encode([$expected], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES);
+                $output = $format === 'json' ? '{"origin":"https://example.com","endpoints":' . $json . '}'
+                    : 'origin "https://example.com"' . "\nendpoints " . $json;
+                self::assertSame($output . "\n", $tester->getDisplay());
+                self::assertSame([\count($responses), \count($responses)], [$dns, $gets]);
+                $deploymentOk = \in_array($result, ['ok', 'missing_optional'], true);
+                $wireFailed = $wire && \in_array($outcome, ['invalid', 'unsupported', 'limit_exceeded'], true);
+                self::assertSame($deploymentOk && !$wireFailed ? 0 : 1, $exit);
+            }
         }
     }
 

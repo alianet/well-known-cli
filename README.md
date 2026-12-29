@@ -467,6 +467,77 @@ tools/test-server-config YOUR_LOCAL_PHP_IMAGE
 See the directive documentation for [Apache 2.4](https://httpd.apache.org/docs/2.4/mod/core.html)
 and [Nginx](https://nginx.org/en/docs/http/ngx_http_core_module.html).
 
+## Wire document inspection
+
+With a Core build that includes the Wire document API and HeaderRule::matchesValues(), run
+
+```sh
+vendor/bin/well-known inspect https://example.com --config=well-known.json \
+  --configured-only --wire --format=json
+```
+
+Core 0.2.0 supports ordinary inspection. Requesting `--wire` without the API
+returns 2 before DNS or HTTP. The option adds a `wire` object to each endpoint
+in text and JSON reports. For example, a valid document differing by one space
+can produce
+
+```json
+{"path":"/.well-known/gpc.json","result":"content_mismatch","status":200,"wire":{"outcome":"parsed","codes":[],"headers":{"outcome":"ok","codes":[]}}}
+```
+
+| Wire outcome | Meaning | Effect on exit |
+|---|---|---|
+| `parsed` | Core parsed the configured JSON or text profile. Codes may include warnings. | Keep deployment result |
+| `invalid` | Document failed a profile check. | 1 |
+| `limit_exceeded` | Core stopped at a parser limit. | 1 |
+| `unsupported` | Document remains unverified. Codes include `unverified`. | 1 |
+| `opaque` | Apple merchant or DNT policy bytes fit Core's retention limit. No structural check. | Keep deployment result |
+| `not_applicable` | Configured redirect, unsuccessful status (including optional 404/410), or request failure. | Keep deployment result |
+
+The example exits 1. Wire never clears a deployment failure. It reads the final
+successful GET body once, without another request. The configured endpoint
+selects the standard. The final URL and unambiguous parsed Content-Type supply
+context. An absent, repeated or unparseable type leaves that context unset and
+the deployment comparison still applies. Inspection retains its existing header
+checks and transport limits. A transport size failure is `response_limit`
+before parsing. Wire reports only outcomes and diagnostic codes. Parsing
+does not establish freshness, authenticity or full protocol compliance.
+
+### Wire response headers
+
+Each assessed document uses Core's `Wire\ResponseHeaderPolicy` for its standard.
+The publisher's `Http\ResponsePolicy` still drives the separate deployment
+`result`. For example, a repeated Content-Type can produce `mime_mismatch`,
+a parsed body and `wire.headers.codes: ["error.content-type.duplicate"]`.
+Text and JSON share the same structure. Codes identify the rule and reason
+(missing, duplicate singleton, invalid syntax or mismatch). No values are printed.
+
+| wire.headers.outcome | Effect |
+|---|---|
+| `ok` | All applicable rules passed. Absent optional fields and children of absent parents are skipped. |
+| `warning` | Missing recommendation, or invalid recommended or optional value. Keeps the other results and exit code. |
+| `error` | Required rule failed. Exit 1. |
+| `unverified` | Unsupported form or unknown rule. Exit 1. Errors take precedence and all findings remain in codes. |
+| `not_applicable` | Same exclusions as the body assessment. Optional 404/410 alone still exit 0. |
+
+#### Coverage of Core Wire v1
+
+| Rule | Standards and checks |
+|---|---|
+| Content-Type | All 41 policies. One MIME essence, including JWKS, DID and MUD alternatives. Opaque resources may omit it. Reject duplicate parameters. |
+| charset | Security and ORD require it. Probing, MTA-STS and Microsoft allow omission. Check decoded values with Core. |
+| profile | API catalog. Compare space-separated URI tokens exactly after unquoting. |
+| Link | API catalog. Simple angle-bracket targets with a single token relation, including quoted relations. Other forms give `unverified.link`. |
+| Cache-Control and max-age | Agent Card. Repeated lines, quoted arguments and escapes, unique directive names, decimal age. |
+| ETag, Last-Modified, Expires | Agent Card validators and Repute expiry. One strong or weak tag, or one IMF-fixdate respectively. |
+| Access-Control-Allow-Origin | OpenID, Matrix Client, DID and Nostr. One HTTP(S) origin, null or wildcard, subject to Core restrictions. |
+| Access-Control-Allow-Methods and Access-Control-Allow-Headers | Matrix Client. Combine repeated token lists. Check every expected token with Core's case rules. |
+
+Children of malformed fields are skipped after reporting the parent. This scope
+covers header syntax and policy comparisons only. It excludes general URI
+validation, cache freshness and browser authorization. No additional routes,
+preflights or requests are made. Without `--wire` there is no Wire report.
+
 ## Deployment inspection and configuration previews
 
 ```sh

@@ -17,6 +17,7 @@ use Alianet\WellKnown\Registry\Entry;
 use Alianet\WellKnown\Registry\Registry;
 use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Alianet\WellKnownCli\Inspection\Inspector;
+use Alianet\WellKnownCli\Inspection\WireInspection;
 use InvalidArgumentException;
 use JsonException;
 use Symfony\Component\Console\Application;
@@ -38,6 +39,7 @@ final readonly class WizardCommands
     {
         $inspect = $this->command('inspect', 'Check configured documents and redirects over HTTPS.')
             ->addArgument('origin', InputArgument::REQUIRED)
+            ->addOption('wire', null, InputOption::VALUE_NONE, 'Assess final document bytes and headers with Core Wire.')
             ->addOption('configured-only', null, InputOption::VALUE_NONE, 'Limit checks to configured endpoints.')
             ->addOption(
                 'optional',
@@ -145,9 +147,15 @@ final readonly class WizardCommands
         $plan = PublicationPlan::fromConfiguration($configuration, $origin);
         $redirects = PublicationChecks::redirects($configuration, $origin);
         $optionalPaths = self::optionalPaths($input, $configuration);
+        $wire = $input->getOption('wire') === true ? WireInspection::fromConfiguration($configuration) : null;
         $rows = $plan->files === [] && $redirects === []
-            ? [] : ($this->inspector ?? Inspector::native())->inspectEndpoints($plan, $optionalPaths, $redirects);
+            ? [] : ($this->inspector ?? Inspector::native())->inspectEndpoints($plan, $optionalPaths, $redirects, $wire);
         $success = array_diff(array_column($rows, 'result'), ['ok', 'missing_optional']) === [];
+        $reports = array_column($rows, 'wire');
+        $outcomes = array_column($reports, 'outcome');
+        $headers = array_column(array_column($reports, 'headers'), 'outcome');
+        $success = $success && array_diff($headers, ['ok', 'warning', 'not_applicable']) === [];
+        $success = $success && array_diff($outcomes, ['parsed', 'opaque', 'not_applicable']) === [];
 
         return [['origin' => $plan->origin, 'endpoints' => $rows], $success];
     }

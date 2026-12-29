@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Alianet\WellKnown\Wire;
+
+use Alianet\WellKnown\Document\Standard;
+
+enum ParseOutcome: string {}
+final class ParseLimits {}
+
+final readonly class ParseContext
+{
+    /** @param array<string, string> $parameters */
+    public function __construct(
+        ?string $retrievalUri = null,
+        ?string $mediaType = null,
+        array $parameters = [],
+        public ParseLimits $limits = new ParseLimits(),
+    ) {}
+}
+
+final class ParseResult
+{
+    /** @return array{outcome: string, diagnostics: list<array{code: string}>} */
+    public function safeDiagnostics(): array {}
+}
+
+final class JsonDocumentParser
+{
+    public function __construct(Standard $standard) {}
+    public function parse(string $bytes, ParseContext $context): ParseResult {}
+}
+
+final class TextParser
+{
+    public function __construct(Standard $standard) {}
+    public function parse(string $bytes, ParseContext $context): ParseResult {}
+}
+
+final class OpaqueFile
+{
+    public static function retain(string $bytes, ParseLimits $limits): ?self {}
+}
+
+enum HeaderRequirement: string
+{
+    case Required = 'required';
+    case Recommended = 'recommended';
+    case Optional = 'optional';
+}
+
+final readonly class HeaderRule
+{
+    public string $name;
+    /** @var list<string> */
+    public array $values;
+    public ?string $parameter;
+    public HeaderRequirement $requirement;
+    /** @param list<string> $actual */
+    public function matchesValues(array $actual): bool {}
+}
+
+final readonly class ResponseHeaderPolicy
+{
+    /** @var non-empty-list<HeaderRule> */
+    public array $rules;
+    public static function forStandard(Standard $standard): self {}
+}

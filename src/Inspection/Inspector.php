@@ -11,6 +11,7 @@ use Alianet\WellKnown\StaticPublishing\PublicationPlan;
 use Closure;
 use InvalidArgumentException;
 
+/** @phpstan-import-type WireReport from WireInspection */
 final readonly class Inspector
 {
     private const int MAX_REDIRECTS = 3;
@@ -51,10 +52,14 @@ final readonly class Inspector
     /**
      * @param list<string> $optionalPaths
      * @param array<string, RedirectRoute> $redirects
-     * @return list<array{path: string, result: string, status: ?int}>
+     * @return list<array{path: string, result: string, status: ?int, wire?: WireReport}>
      */
-    public function inspectEndpoints(PublicationPlan $plan, array $optionalPaths, array $redirects): array
-    {
+    public function inspectEndpoints(
+        PublicationPlan $plan,
+        array $optionalPaths,
+        array $redirects,
+        ?WireInspection $wire = null,
+    ): array {
         $host = substr($plan->origin, \strlen('https://'));
         if (
             !str_starts_with($plan->origin, 'https://')
@@ -67,20 +72,52 @@ final readonly class Inspector
         foreach (array_chunk($plan->files + $redirects, self::BATCH_SIZE, true) as $batch) {
             $deadline = hrtime(true) + self::BUDGET_MS * 1000000;
             foreach ($batch as $path => $expected) {
-                $status = null;
-                try {
-                    $response = $this->request($plan->origin, $host, '/' . $path, $deadline, $expected instanceof RenderedDocument);
-                    $status = $response->status;
-                    $result = self::compareResponse($response, $plan, $path, $expected, \in_array($path, $optionalPaths, true));
-                } catch (InspectionException $exception) {
-                    $result = $exception->getMessage();
-                }
-
-                $rows[] = ['path' => '/' . $path, 'result' => $result, 'status' => $status];
+                $rows[] = $this->inspectEndpoint(
+                    $plan,
+                    $host,
+                    $path,
+                    $expected,
+                    $deadline,
+                    \in_array($path, $optionalPaths, true),
+                    $wire,
+                );
             }
         }
 
         return $rows;
+    }
+
+    /** @return array{path: string, result: string, status: ?int, wire?: WireReport} */
+    private function inspectEndpoint(
+        PublicationPlan $plan,
+        string $host,
+        string $path,
+        RenderedDocument|RedirectRoute $expected,
+        int $deadline,
+        bool $optional,
+        ?WireInspection $wire,
+    ): array {
+        $status = null;
+        $skipped = ['outcome' => 'not_applicable', 'codes' => []];
+        $assessment = $skipped + ['headers' => $skipped];
+        try {
+            [$response, $url] = $this->request($plan->origin, $host, '/' . $path, $deadline, $expected instanceof RenderedDocument);
+            $status = $response->status;
+            $result = self::compareResponse($response, $plan, $path, $expected, $optional);
+            if ($wire !== null && $expected instanceof RenderedDocument && $status === $plan->responsePolicies[$path]->successStatus) {
+                $types = $response->values('content-type');
+                $assessment = $wire->assess($path, $url, $response, \count($types) === 1 ? self::mediaType($types[0]) : null);
+            }
+        } catch (InspectionException $exception) {
+            $result = $exception->getMessage();
+        }
+
+        $row = ['path' => '/' . $path, 'result' => $result, 'status' => $status];
+        if ($wire !== null) {
+            $row['wire'] = $assessment;
+        }
+
+        return $row;
     }
 
     private static function compareResponse(
@@ -181,7 +218,8 @@ final readonly class Inspector
         return [$type, $parameters];
     }
 
-    private function request(string $origin, string $host, string $path, int $deadline, bool $follow): Response
+    /** @return array{Response, string} */
+    private function request(string $origin, string $host, string $path, int $deadline, bool $follow): array
     {
         $url = $origin . $path;
         $hop = 0;
@@ -193,7 +231,7 @@ final readonly class Inspector
             }
 
             if (!$follow || !\in_array($response->status, [301, 302, 303, 307, 308], true)) {
-                return $response;
+                return [$response, $url];
             }
 
             if ($hop >= self::MAX_REDIRECTS) {

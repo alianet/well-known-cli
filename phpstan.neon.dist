@@ -6,4 +6,5 @@ parameters:
         - tests
     tmpDir: .phpstan-cache
 includes:
+    - tools/wire-phpstan.php
     - vendor/phpstan/phpstan-strict-rules/rules.neon

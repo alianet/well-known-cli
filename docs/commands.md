@@ -18,7 +18,7 @@ Run `vendor/bin/well-known COMMAND --help` for option syntax.
 | `status` | Show pending publication and cleanup changes. |
 | `clean` | Remove stale managed files. `--dry-run` previews cleanup. |
 | `server-config apache\|nginx` | Print exact document and redirect rules for `--config=FILE` and `--origin=PUBLIC_ORIGIN`. Opt in to the legacy security.txt redirect with `--legacy-security-redirect`. |
-| `inspect HTTPS_URL` | Check document responses and configured redirects from `--config=FILE`. `--configured-only` selects the supported scope. Repeat `--optional=ID` to treat that endpoint's 404 or 410 as informational. Supports `--format=json`. |
+| `inspect HTTPS_URL [--wire]` | Check document responses and configured redirects from `--config=FILE`. `--configured-only` selects the supported scope. Repeat `--optional=ID` to treat that endpoint's 404 or 410 as informational. Add `--wire` to assess the final document bytes and recipient header rules with [Core Wire](../README.md#wire-document-inspection). Supports `--format=json`. |
 | `doctor` | Report local capabilities and assess an optional `--config=FILE`. Accepts the same assessment options as `validate` and supports `--format=json`. |
 | `configure ID` | Preview updating endpoint fields in `--config=FILE`. Supply `--settings=JSON` or enter the object at the prompt. Supports `--format=json`. |
 | `enable ID` | Preview enabling and validating the endpoint in `--config=FILE`. Supports `--format=json`. |
@@ -66,6 +66,12 @@ to include redirect assessments. WebFinger requires an application provider.
 
 `server-config` uses Core’s static response policies. See the [static server instructions](../README.md#apache-and-nginx-configuration)
 for HTTP behavior and virtual-host requirements.
+
+For `inspect --wire`, both text and JSON include `wire.outcome` for the body
+and `wire.headers.outcome` for [recipient checks](../README.md#wire-response-headers),
+each with a sibling `codes` list. A header error or unverified check exits 1.
+Warnings alone preserve exit 0. Deployment or parser failures still exit 1.
+Missing Core Wire APIs exit 2 before network access.
 
 Exit code 0 indicates success. Code 1 indicates an unsuccessful operation
 or pending publication changes with `generate --check`. Code 2 indicates

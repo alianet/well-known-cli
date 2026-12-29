@@ -33,7 +33,7 @@ vendor/bin/well-known render jwt-vc-issuer --config=well-known.json
 mkdir -p public well-known-state
 vendor/bin/well-known generate --config=well-known.json --origin=https://example.com --output="$PWD/public" --state-dir="$PWD/well-known-state" --only=jwt-vc-issuer --dry-run
 vendor/bin/well-known server-config nginx --config=well-known.json --origin=https://example.com
-vendor/bin/well-known inspect https://example.com --config=well-known.json --configured-only
+vendor/bin/well-known inspect https://example.com --config=well-known.json --configured-only --wire
 ```
 
 Remove `--dry-run` to write the file. Inspect checks metadata without fetching the key set.
