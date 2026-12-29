@@ -34,6 +34,24 @@ final class WizardCommandsTest extends TestCase
         unlink($this->path);
     }
 
+    public function testInspectDidConfiguration(): void
+    {
+        $id = 'did-configuration.json';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with DID Configuration.');
+        }
+        $guide = (string) file_get_contents(__DIR__ . '/../docs/standards/did-configuration.json.md');
+        if (preg_match('/```json\R(.*?)```/s', $guide, $matches) !== 1) {
+            self::fail('Missing DID Configuration example.');
+        }
+        /** @var array{endpoints: array<string, array<string, mixed>>} $config */
+        $config = json_decode($matches[1], true, flags: \JSON_THROW_ON_ERROR);
+        $fields = $config['endpoints'][$id];
+        unset($fields['enabled']);
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkFileBytes($id, $body, fields: $fields);
+    }
+
     public function testInspectSsfConfiguration(): void
     {
         $id = 'ssf-configuration';

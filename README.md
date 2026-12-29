@@ -69,6 +69,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | URI | Purpose | Core level | Consumer level | Publication | Authoring | Guide |
 | --- | --- | --- | --- | --- | --- | --- |
 | `/.well-known/atproto-did` | AT Protocol handle to DID mapping. | L2 | C0 | Static | Fields | [Guide](docs/standards/atproto-did.md) |
+| `/.well-known/did-configuration.json` | Domain linkage credentials for decentralized identifiers. | L2 | C0 | Static | Fields | [Guide](docs/standards/did-configuration.json.md) |
 | `/.well-known/did.json` | Domain-level did:web identity document. | L2 | C0 | Static | Fields | [Guide](docs/standards/did.json.md) |
 | `/.well-known/genid/{id}` | RDF Skolem IRI lookup for replaced blank nodes. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/genid.md) |
 | `/.well-known/hoba/{operation}` | Origin-bound authentication with application-managed keys and challenges. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/hoba.md) |
@@ -252,7 +253,7 @@ These additional profiles also start with disabled entries.
 
 | Profile | Resources |
 | --- | --- |
-| `identity` | `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
+| `identity` | `did-configuration.json`, `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `webauthn` |
 | `matrix` | `matrix/client`, `matrix/server` |
 | `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm`, `ic-domains`, `terraform.json`, `traffic-advice`, `open-resource-discovery` |
 | `redirects` | `caldav`, `carddav`, `change-password` |

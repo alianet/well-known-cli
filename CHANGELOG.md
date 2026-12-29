@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in [DID Configuration](docs/standards/did-configuration.json.md) for domain linkage credentials.
+
 - Add opt-in [SSF 1.0 transmitter metadata](docs/standards/ssf-configuration.md).
 - Add [UMA 2.0 discovery](docs/standards/uma2-configuration.md) to the API profile.
 

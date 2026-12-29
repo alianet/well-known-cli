@@ -25,6 +25,7 @@ final class PublishingCommandsTest extends TestCase
     protected function tearDown(): void
     {
         $files = [
+            '/public/.well-known/did-configuration.json',
             '/public/.well-known/ssf-configuration',
             '/public/.well-known/uma2-configuration',
             '/public/.well-known/jwt-vc-issuer',
@@ -88,6 +89,25 @@ final class PublishingCommandsTest extends TestCase
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testDidConfiguration(): void
+    {
+        $id = 'did-configuration.json';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with DID Configuration.');
+        }
+        $guide = (string) file_get_contents(__DIR__ . '/../docs/standards/did-configuration.json.md');
+        if (preg_match('/```json\R(.*?)```/s', $guide, $matches) !== 1) {
+            self::fail('Missing DID Configuration example.');
+        }
+        /** @var array{endpoints: array<string, array<string, mixed>>} $config */
+        $config = json_decode($matches[1], true, flags: \JSON_THROW_ON_ERROR);
+        $fields = $config['endpoints'][$id];
+        unset($fields['enabled']);
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkPublication($id, $fields, $body, 'no-store', 'provisional', profile: 'identity', mediaType: 'application/json');
+        self::assertSame(1, $this->runCli('validate', '--config=' . $this->root . '/config.json', '--origin=https://other.example')[2]);
     }
 
     public function testSsfConfiguration(): void
