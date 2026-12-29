@@ -30,6 +30,16 @@ final class WizardCommandsTest extends TestCase
         unlink($this->path);
     }
 
+    public function testInspectJwtVcIssuer(): void
+    {
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get('jwt-vc-issuer') === null) {
+            self::markTestSkipped('Requires Core with JWT VC issuer metadata.');
+        }
+        $fields = ['issuer' => 'https://example.com', 'jwks_uri' => 'https://example.com/keys'];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkFileBytes('jwt-vc-issuer', $body, fields: $fields, cache: 'public, max-age=300');
+    }
+
     public function testInspectJsonFilesDetectsOneExtraByte(): void
     {
         $this->checkFileBytes('privacy-sandbox-attestations.json', (string) file_get_contents(__DIR__ . '/attestations.json'));

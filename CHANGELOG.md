@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in [SD-JWT VC issuer metadata](docs/standards/jwt-vc-issuer.md) with inline or referenced public keys.
+
 ## 0.2.0 — 2026-12-22
 
 **Upgrade requirement** — CLI 0.2.0 requires Core `^0.2.0`. See the

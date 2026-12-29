@@ -16,7 +16,13 @@ final class StandardGuidesTest extends TestCase
         self::assertIsString($core);
         $root = \dirname(__DIR__);
         $index = 'docs/standards/README.md';
-        self::assertSame(self::markdown("$core/$index"), self::markdown("$root/$index"));
+        $expectedIndex = self::markdown("$core/$index");
+        if (ResourceCatalog::get('jwt-vc-issuer') === null) {
+            // Core 0.2.0 predates the issuer guide.
+            $anchor = '- [`jwks.json`](jwks.json.md)';
+            $expectedIndex = str_replace($anchor, $anchor . "\n- [`jwt-vc-issuer`](jwt-vc-issuer.md)", $expectedIndex);
+        }
+        self::assertSame($expectedIndex, self::markdown("$root/$index"));
         $expected = self::catalog($core);
         $actual = self::catalog($root);
 

@@ -25,6 +25,7 @@ final class PublishingCommandsTest extends TestCase
     protected function tearDown(): void
     {
         $files = [
+            '/public/.well-known/jwt-vc-issuer',
             '/public/.well-known/ashrae',
             '/public/.well-known/coap',
             '/public/.well-known/coap-eap',
@@ -85,6 +86,22 @@ final class PublishingCommandsTest extends TestCase
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testJwtVcIssuer(): void
+    {
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get('jwt-vc-issuer') === null) {
+            self::markTestSkipped('Requires Core with JWT VC issuer metadata.');
+        }
+        $fields = ['issuer' => 'https://example.com', 'jwks_uri' => 'https://example.com/keys'];
+        $this->checkPublication(
+            'jwt-vc-issuer',
+            $fields,
+            json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n",
+            'public, max-age=300',
+            profile: 'identity',
+            mediaType: 'application/json',
+        );
     }
 
     public function testTpcdFile(): void
