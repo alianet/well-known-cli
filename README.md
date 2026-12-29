@@ -72,6 +72,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/did-configuration.json` | Domain linkage credentials for decentralized identifiers. | L2 | C0 | Static | Fields | [Guide](docs/standards/did-configuration.json.md) |
 | `/.well-known/did.json` | Domain-level did:web identity document. | L2 | C0 | Static | Fields | [Guide](docs/standards/did.json.md) |
 | `/.well-known/genid/{id}` | RDF Skolem IRI lookup for replaced blank nodes. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/genid.md) |
+| `/.well-known/gnap-as-rs` | GNAP authorization server discovery for resource servers. | L2 | C0 | Static | Fields | [Guide](docs/standards/gnap-as-rs.md) |
 | `/.well-known/hoba/{operation}` | Origin-bound authentication with application-managed keys and challenges. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/hoba.md) |
 | `/.well-known/idp-proxy/{protocol}` | Application JavaScript for WebRTC identity providers. | L3 | C0 | Proxy | Service map | [Guide](docs/standards/idp-proxy.md) |
 | `/.well-known/jwks.json` | Public JSON Web Key Set at a conventional path. | L2 | C0 | Static | Fields | [Guide](docs/standards/jwks.json.md) |
@@ -251,7 +252,7 @@ comments with the definition references. Use `--format=json` for JSON or add
 Configure real values using the relevant core document requirements before
 enabling an endpoint.
 
-The `api` profile includes disabled UMA discovery when supported by Core.
+The `api` profile includes disabled GNAP and UMA discovery when supported by Core.
 These additional profiles also start with disabled entries.
 
 | Profile | Resources |

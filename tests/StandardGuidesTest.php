@@ -46,6 +46,10 @@ final class StandardGuidesTest extends TestCase
             $anchor = '- [`jwt-vc-issuer`](jwt-vc-issuer.md)';
             $expectedIndex = str_replace($anchor, $anchor . "\n- [`nfv-oauth-server-configuration`](nfv-oauth-server-configuration.md)", $expectedIndex);
         }
+        if (ResourceCatalog::get('gnap-as-rs') === null) {
+            $anchor = '- [`genid`](genid.md)';
+            $expectedIndex = str_replace($anchor, $anchor . "\n- [`gnap-as-rs`](gnap-as-rs.md)", $expectedIndex);
+        }
         self::assertSame($expectedIndex, self::markdown("$root/$index"));
         $expected = self::catalog($core);
         $actual = self::catalog($root);

@@ -34,6 +34,7 @@ enum Profile: string
         self::Mail->value => ['mta-sts.txt'],
         self::Api->value => [
             'api-catalog',
+            'gnap-as-rs',
             'oauth-authorization-server',
             'oauth-protected-resource',
             'openid-configuration',

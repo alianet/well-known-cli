@@ -27,6 +27,7 @@ final class PublishingCommandsTest extends TestCase
         $files = [
             '/public/.well-known/openid-federation',
             '/public/.well-known/did-configuration.json',
+            '/public/.well-known/gnap-as-rs',
             '/public/.well-known/private-token-issuer-directory',
             '/public/.well-known/ssf-configuration',
             '/public/.well-known/nfv-oauth-server-configuration',
@@ -133,6 +134,19 @@ final class PublishingCommandsTest extends TestCase
         unset($fields['enabled']);
         $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
         $this->checkPublication($id, $fields, $body, 'no-store', 'provisional', profile: 'identity', mediaType: 'application/json');
+        self::assertSame(1, $this->runCli('validate', '--config=' . $this->root . '/config.json', '--origin=https://other.example')[2]);
+    }
+
+    public function testGnapAsRs(): void
+    {
+        $id = 'gnap-as-rs';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with GNAP discovery support.');
+        }
+        $fields = ['grant_request_endpoint' => 'https://example.com/grant'];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $type = 'application/json';
+        $this->checkPublication($id, $fields, $body, 'no-store', profile: 'api', mediaType: $type);
         self::assertSame(1, $this->runCli('validate', '--config=' . $this->root . '/config.json', '--origin=https://other.example')[2]);
     }
 

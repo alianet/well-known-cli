@@ -71,6 +71,18 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes($id, $body, fields: $fields);
     }
 
+    public function testInspectGnapAsRs(): void
+    {
+        $id = 'gnap-as-rs';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with GNAP discovery support.');
+        }
+        $fields = ['grant_request_endpoint' => 'https://example.com/grant'];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $type = 'application/json';
+        $this->checkFileBytes($id, $body, $type, $fields, 'no-store');
+    }
+
     public function testInspectPrivateTokenIssuerDirectory(): void
     {
         $id = 'private-token-issuer-directory';
