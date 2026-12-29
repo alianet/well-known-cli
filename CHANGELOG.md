@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [UMA 2.0 discovery](docs/standards/uma2-configuration.md) to the API profile.
+
 - Add opt-in [SD-JWT VC issuer metadata](docs/standards/jwt-vc-issuer.md) with inline or referenced public keys.
 
 ## 0.2.0 — 2026-12-22

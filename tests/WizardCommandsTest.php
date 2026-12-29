@@ -30,6 +30,23 @@ final class WizardCommandsTest extends TestCase
         unlink($this->path);
     }
 
+    public function testInspectUma2Configuration(): void
+    {
+        $id = 'uma2-configuration';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with UMA discovery.');
+        }
+        $fields = [
+            'issuer' => 'https://example.com',
+            'authorization_endpoint' => 'https://example.com/authorize',
+            'token_endpoint' => 'https://example.com/token',
+            'response_types_supported' => ['code'],
+            'uma_profiles_supported' => ['urn:example:profile'],
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkFileBytes($id, $body, fields: $fields, cors: true);
+    }
+
     public function testInspectJwtVcIssuer(): void
     {
         if (\Alianet\WellKnown\Capability\ResourceCatalog::get('jwt-vc-issuer') === null) {
@@ -348,15 +365,20 @@ final class WizardCommandsTest extends TestCase
         string $type = 'application/json',
         ?array $fields = null,
         string $cache = 'no-store',
+        bool $cors = false,
     ): void {
         $fields ??= ['content' => $body, ...($type === 'text/plain' ? [] : ['mediaType' => $type])];
         file_put_contents($this->path, json_encode(['endpoints' => [$id => [
             'enabled' => true, ...$fields,
         ]]], \JSON_THROW_ON_ERROR));
+        $headers = ['content-type' => [$type], 'cache-control' => [$cache]];
+        if ($cors) {
+            $headers['access-control-allow-origin'] = ['*'];
+        }
         foreach ([$body, $body . ' '] as $code => $bytes) {
             $tester = $this->tester(new Inspector(
                 static fn(): array => ['93.184.216.34'],
-                static fn(): Response => new Response(200, ['content-type' => [$type], 'cache-control' => [$cache]], $bytes),
+                static fn(): Response => new Response(200, $headers, $bytes),
             ));
             self::assertSame($code, $tester->run([
                 'command' => 'inspect', 'origin' => 'https://example.com', '--config' => $this->path,

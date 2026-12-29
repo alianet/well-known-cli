@@ -22,6 +22,10 @@ final class StandardGuidesTest extends TestCase
             $anchor = '- [`jwks.json`](jwks.json.md)';
             $expectedIndex = str_replace($anchor, $anchor . "\n- [`jwt-vc-issuer`](jwt-vc-issuer.md)", $expectedIndex);
         }
+        if (ResourceCatalog::get('uma2-configuration') === null) {
+            $anchor = '- [`openid-configuration`](openid-configuration.md)';
+            $expectedIndex = str_replace($anchor, $anchor . "\n- [`uma2-configuration`](uma2-configuration.md)", $expectedIndex);
+        }
         self::assertSame($expectedIndex, self::markdown("$root/$index"));
         $expected = self::catalog($core);
         $actual = self::catalog($root);

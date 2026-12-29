@@ -80,6 +80,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/oauth-authorization-server` | OAuth authorization server metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-authorization-server.md) |
 | `/.well-known/oauth-protected-resource` | OAuth protected resource metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-protected-resource.md) |
 | `/.well-known/openid-configuration` | OpenID Connect provider discovery. | L2 | C0 | Static | Fields | [Guide](docs/standards/openid-configuration.md) |
+| `/.well-known/uma2-configuration` | UMA 2.0 authorization server metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/uma2-configuration.md) |
 | `/.well-known/webauthn` | Related origins for a WebAuthn relying party ID. | L2 | C0 | Static | Fields | [Guide](docs/standards/webauthn.md) |
 
 ### Mobile applications
@@ -245,8 +246,8 @@ comments with the definition references. Use `--format=json` for JSON or add
 Configure real values using the relevant core document requirements before
 enabling an endpoint.
 
-The original named profiles keep their selections. Use these additional
-profiles to opt in to a distinct set of disabled entries.
+The `api` profile includes disabled UMA discovery when supported by Core.
+These additional profiles also start with disabled entries.
 
 | Profile | Resources |
 | --- | --- |

@@ -25,6 +25,7 @@ final class PublishingCommandsTest extends TestCase
     protected function tearDown(): void
     {
         $files = [
+            '/public/.well-known/uma2-configuration',
             '/public/.well-known/jwt-vc-issuer',
             '/public/.well-known/ashrae',
             '/public/.well-known/coap',
@@ -86,6 +87,27 @@ final class PublishingCommandsTest extends TestCase
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testUma2Configuration(): void
+    {
+        $id = 'uma2-configuration';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with UMA discovery.');
+        }
+        $fields = [
+            'issuer' => 'https://example.com',
+            'authorization_endpoint' => 'https://example.com/authorize',
+            'token_endpoint' => 'https://example.com/token',
+            'claims_interaction_endpoint' => 'https://example.com/claims',
+            'response_types_supported' => ['code'],
+            'grant_types_supported' => ['authorization_code', 'urn:ietf:params:oauth:grant-type:uma-ticket'],
+            'uma_profiles_supported' => ['urn:example:profile'],
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkPublication($id, $fields, $body, 'no-store', profile: 'api', mediaType: 'application/json');
+        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'issuer' => 'https://other.example'] + $fields]);
+        self::assertSame(1, $this->runCli('validate', $config, '--origin=https://example.com')[2]);
     }
 
     public function testJwtVcIssuer(): void
