@@ -29,6 +29,7 @@ final class PublishingCommandsTest extends TestCase
             '/public/.well-known/did-configuration.json',
             '/public/.well-known/private-token-issuer-directory',
             '/public/.well-known/ssf-configuration',
+            '/public/.well-known/nfv-oauth-server-configuration',
             '/public/.well-known/uma2-configuration',
             '/public/.well-known/jwt-vc-issuer',
             '/public/.well-known/ashrae',
@@ -163,6 +164,27 @@ final class PublishingCommandsTest extends TestCase
         ];
         $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
         $this->checkPublication($id, $fields, $body, 'no-store', 'provisional', profile: 'api', mediaType: 'application/json');
+        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'issuer' => 'https://other.example'] + $fields]);
+        self::assertSame(1, $this->runCli('validate', $config, '--origin=https://example.com')[2]);
+    }
+
+    public function testNfvOAuthServer(): void
+    {
+        $id = 'nfv-oauth-server-configuration';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with NFV discovery.');
+        }
+        $fields = [
+            'issuer' => 'https://example.com',
+            'token_endpoint' => 'https://example.com/token',
+            'jwks_uri' => 'https://example.com/keys',
+            'response_types_supported' => ['token nfv_token'],
+            'grant_types_supported' => ['client_credentials'],
+            'nfv_token_signing_alg_values_supported' => ['RS256'],
+            'tls_client_certificate_bound_access_tokens' => true,
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkPublication($id, $fields, $body, 'no-store', profile: 'api', mediaType: 'application/json');
         $config = '--config=' . $this->configure([$id => ['enabled' => true, 'issuer' => 'https://other.example'] + $fields]);
         self::assertSame(1, $this->runCli('validate', $config, '--origin=https://example.com')[2]);
     }

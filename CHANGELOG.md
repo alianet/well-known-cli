@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in [ETSI NFV OAuth server metadata](docs/standards/nfv-oauth-server-configuration.md).
+
 - Add a disabled identity template for the [Privacy Pass issuer directory](docs/standards/private-token-issuer-directory.md).
 
 - Add OpenID Federation to the identity profile and document JWT publication.

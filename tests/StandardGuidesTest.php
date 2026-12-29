@@ -42,6 +42,10 @@ final class StandardGuidesTest extends TestCase
             $anchor = '- [`openid-federation`](openid-federation.md)';
             $expectedIndex = str_replace($anchor, $anchor . "\n- [`private-token-issuer-directory`](private-token-issuer-directory.md)", $expectedIndex);
         }
+        if (ResourceCatalog::get('nfv-oauth-server-configuration') === null) {
+            $anchor = '- [`jwt-vc-issuer`](jwt-vc-issuer.md)';
+            $expectedIndex = str_replace($anchor, $anchor . "\n- [`nfv-oauth-server-configuration`](nfv-oauth-server-configuration.md)", $expectedIndex);
+        }
         self::assertSame($expectedIndex, self::markdown("$root/$index"));
         $expected = self::catalog($core);
         $actual = self::catalog($root);

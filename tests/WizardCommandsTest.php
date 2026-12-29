@@ -101,6 +101,25 @@ final class WizardCommandsTest extends TestCase
         $this->checkFileBytes($id, $body, fields: $fields);
     }
 
+    public function testInspectNfvOAuthServer(): void
+    {
+        $id = 'nfv-oauth-server-configuration';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with NFV discovery.');
+        }
+        $fields = [
+            'issuer' => 'https://example.com',
+            'token_endpoint' => 'https://example.com/token',
+            'jwks_uri' => 'https://example.com/keys',
+            'response_types_supported' => ['token nfv_token'],
+            'grant_types_supported' => ['client_credentials'],
+            'nfv_token_signing_alg_values_supported' => ['RS256'],
+            'tls_client_certificate_bound_access_tokens' => true,
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkFileBytes($id, $body, fields: $fields, cors: true);
+    }
+
     public function testInspectUma2Configuration(): void
     {
         $id = 'uma2-configuration';
