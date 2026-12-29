@@ -37,6 +37,7 @@ enum Profile: string
             'oauth-authorization-server',
             'oauth-protected-resource',
             'openid-configuration',
+            'ssf-configuration',
             'uma2-configuration',
         ],
         self::Ai->value => ['agent-card.json'],

@@ -25,6 +25,7 @@ final class PublishingCommandsTest extends TestCase
     protected function tearDown(): void
     {
         $files = [
+            '/public/.well-known/ssf-configuration',
             '/public/.well-known/uma2-configuration',
             '/public/.well-known/jwt-vc-issuer',
             '/public/.well-known/ashrae',
@@ -87,6 +88,23 @@ final class PublishingCommandsTest extends TestCase
 
             rmdir($this->root . $directory);
         }
+    }
+
+    public function testSsfConfiguration(): void
+    {
+        $id = 'ssf-configuration';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with SSF discovery.');
+        }
+        $fields = [
+            'issuer' => 'https://example.com',
+            'spec_version' => '1_0',
+            'delivery_methods_supported' => ['urn:ietf:rfc:8936'],
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkPublication($id, $fields, $body, 'no-store', 'provisional', profile: 'api', mediaType: 'application/json');
+        $config = '--config=' . $this->configure([$id => ['enabled' => true, 'issuer' => 'https://other.example'] + $fields]);
+        self::assertSame(1, $this->runCli('validate', $config, '--origin=https://example.com')[2]);
     }
 
     public function testUma2Configuration(): void

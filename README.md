@@ -80,6 +80,7 @@ The CLI generates static files and server rules for redirects. WebFinger needs a
 | `/.well-known/oauth-authorization-server` | OAuth authorization server metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-authorization-server.md) |
 | `/.well-known/oauth-protected-resource` | OAuth protected resource metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/oauth-protected-resource.md) |
 | `/.well-known/openid-configuration` | OpenID Connect provider discovery. | L2 | C0 | Static | Fields | [Guide](docs/standards/openid-configuration.md) |
+| `/.well-known/ssf-configuration` | Shared Signals Framework transmitter metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/ssf-configuration.md) |
 | `/.well-known/uma2-configuration` | UMA 2.0 authorization server metadata. | L2 | C0 | Static | Fields | [Guide](docs/standards/uma2-configuration.md) |
 | `/.well-known/webauthn` | Related origins for a WebAuthn relying party ID. | L2 | C0 | Static | Fields | [Guide](docs/standards/webauthn.md) |
 

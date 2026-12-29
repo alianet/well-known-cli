@@ -30,6 +30,21 @@ final class WizardCommandsTest extends TestCase
         unlink($this->path);
     }
 
+    public function testInspectSsfConfiguration(): void
+    {
+        $id = 'ssf-configuration';
+        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
+            self::markTestSkipped('Requires Core with SSF discovery.');
+        }
+        $fields = [
+            'issuer' => 'https://example.com',
+            'spec_version' => '1_0',
+            'delivery_methods_supported' => ['urn:ietf:rfc:8936'],
+        ];
+        $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
+        $this->checkFileBytes($id, $body, fields: $fields);
+    }
+
     public function testInspectUma2Configuration(): void
     {
         $id = 'uma2-configuration';
