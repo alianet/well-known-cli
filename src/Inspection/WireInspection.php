@@ -98,7 +98,7 @@ final readonly class WireInspection
     private static function parser(Standard $standard): JsonDocumentParser|TextParser|null
     {
         return match ($standard) {
-            Standard::AppleMerchant, Standard::AppleMerchantTxt, Standard::DntPolicy => null,
+            Standard::AppleMerchant, Standard::AppleMerchantTxt, Standard::DntPolicy, Standard::OpenIdFederation => null,
             Standard::Security, Standard::Probing, Standard::MtaSts, Standard::Trust, Standard::Csvm,
             Standard::ReputeTemplate, Standard::Funding, Standard::IcDomains, Standard::Atproto,
             Standard::TorRelayRsa, Standard::TorRelayEd25519 => new TextParser($standard),

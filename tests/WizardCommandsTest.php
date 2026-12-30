@@ -51,6 +51,9 @@ final class WizardCommandsTest extends TestCase
         $body = $fields['content'];
         self::assertIsString($body);
         $this->checkFileBytes($id, $body, 'application/entity-statement+jwt', $fields);
+        $headers = ['content-type' => ['application/entity-statement+jwt'], 'cache-control' => ['no-store']];
+        $this->checkInspection(".well-known/$id", [new Response(200, $headers, $body)], 'ok', 'opaque');
+        $this->checkInspection(".well-known/$id", [new Response(200, $headers, $body . ' ')], 'content_mismatch', 'opaque');
     }
 
     public function testInspectDidConfiguration(): void

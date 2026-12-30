@@ -496,7 +496,7 @@ can produce
 | `invalid` | Document failed a profile check. | 1 |
 | `limit_exceeded` | Core stopped at a parser limit. | 1 |
 | `unsupported` | Document remains unverified. Codes include `unverified`. | 1 |
-| `opaque` | Apple merchant or DNT policy bytes fit Core's retention limit. No structural check. | Keep deployment result |
+| `opaque` | Apple merchant, DNT policy or OpenID Federation JWT bytes fit Core's retention limit. No structural check. | Keep deployment result |
 | `not_applicable` | Configured redirect, unsuccessful status (including optional 404/410), or request failure. | Keep deployment result |
 
 The example exits 1. Wire never clears a deployment failure. It reads the final
