@@ -67,6 +67,8 @@ to include redirect assessments. WebFinger requires an application provider.
 `server-config` uses Core’s static response policies. See the [static server instructions](../README.md#apache-and-nginx-configuration)
 for HTTP behavior and virtual-host requirements.
 
+## Exit codes
+
 For `inspect --wire`, both text and JSON include `wire.outcome` for the body
 and `wire.headers.outcome` for [recipient checks](../README.md#wire-response-headers),
 each with a sibling `codes` list. A header error or unverified check exits 1.

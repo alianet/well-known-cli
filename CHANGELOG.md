@@ -4,6 +4,12 @@
 
 - Require Core `^0.3.0` for the expanded publication catalog and Wire inspection.
   Projects using Core 0.2.x should stay on CLI 0.2.x.
+  See the [upgrade guide](README.md#moving-from-cli-02x-to-the-development-branch).
+
+- Add [`inspect --wire`](README.md#wire-document-inspection) to check the final
+  response body and headers without extra requests. The option adds diagnostic
+  codes to text and JSON reports. A failed Wire check can change the exit code
+  from 0 to 1.
 
 - Add opt-in [GNAP discovery for resource servers](docs/standards/gnap-as-rs.md).
 

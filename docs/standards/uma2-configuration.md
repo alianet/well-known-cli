@@ -2,7 +2,7 @@
 
 Path `/.well-known/uma2-configuration`. Discover the authorization server, its optional claims interaction endpoint and supported UMA profile URIs.
 
-Use a [Core version supporting UMA](https://github.com/alianet/well-known/blob/HEAD/docs/standards/uma2-configuration.md).
+See the [Core guide](https://github.com/alianet/well-known/blob/HEAD/docs/standards/uma2-configuration.md) for validation rules and limitations.
 Replace the sample values before enabling this endpoint.
 
 Run `vendor/bin/well-known init --profile=api` for a disabled template.

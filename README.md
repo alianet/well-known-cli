@@ -6,27 +6,51 @@ documents and inspect their HTTPS deployment. See the [command reference](docs/c
 
 ## Installation and requirements
 
-The current development branch requires PHP `^8.3`, Core `^0.3.0` and Symfony
-Console `^6.4.51 || ^7.4.24 || ^8.1.12`. Run `composer install` in this checkout
-to install Core from Packagist. If your project requires Core directly, update
-its constraint to `^0.3.0` when upgrading the CLI.
+| CLI | Required Core | Installation |
+| --- | --- | --- |
+| Published 0.2.x | `^0.2.0` | Run `composer require alianet/well-known-cli:^0.2.0` in your project. |
+| Development branch | `^0.3.0` | Run `composer install` in a fresh CLI checkout. |
 
-For the published CLI 0.2.x series, Composer installs Core 0.2.x as a dependency.
-
-```sh
-composer require alianet/well-known-cli:^0.2.0
-vendor/bin/well-known commands
-```
-
-CLI 0.2.0 requires PHP `^8.3`, Core `^0.2.0` and Symfony Console
-`^6.4.51 || ^7.4.24 || ^8.1.12`. If your project explicitly requires Core
-0.1.x, [upgrade both packages together](docs/releases/0.2.0.md).
+Both require PHP `^8.3` and Symfony Console `^6.4.51 || ^7.4.24 || ^8.1.12`.
+Composer installs Core automatically. Use `vendor/bin/well-known` in a
+consuming project and `php bin/well-known` in a CLI checkout.
+For the upgrade from CLI 0.1.x, see the [0.2.0 release notes](docs/releases/0.2.0.md).
 
 Optional YAML input requires Symfony YAML 6.4.50+, 7.4.23+ or 8.1.11+
 within the respective major versions. HTTPS inspection requires cURL and PHP
 process pipes on a Unix-like system. Linux is the target platform for 0.2.0.
 See [CI](#ci) for the configured test matrix. Native Windows and macOS
 compatibility remains unverified.
+
+### Moving from CLI 0.2.x to the development branch
+
+The development branch requires Core 0.3.x even if you never use `inspect --wire`.
+If another dependency requires Core 0.2.x, keep CLI 0.2.x until you can upgrade
+both. Run `composer prohibits alianet/well-known 0.3.0` in the consuming project
+to identify conflicting constraints.
+
+To evaluate the changes before upgrading your project, run these checks from
+a fresh checkout of the CLI development branch. Replace the configuration path
+and origin with your own. The checks leave the configuration and published files
+unchanged.
+
+```sh
+composer install
+composer show alianet/well-known
+php bin/well-known registry:info
+php bin/well-known validate --config=well-known.json --origin=https://example.com
+php bin/well-known config:upgrade --config=well-known.json --format=json
+php bin/well-known inspect --help
+```
+
+Review the `config:upgrade` preview locally. It can contain configuration values.
+Missing documents and redirects are proposed as disabled entries. Apply only
+the entries you need. If your project directly requires Core, change its
+constraint to `^0.3.0` together with the CLI upgrade.
+
+Existing inspection commands keep their report format. To add body and header
+diagnostics, see [Wire document inspection](#wire-document-inspection).
+Review the [exit codes](docs/commands.md#exit-codes) before enabling it in CI.
 
 ## Supported Well-Known URIs
 
@@ -256,12 +280,12 @@ comments with the definition references. Use `--format=json` for JSON or add
 Configure real values using the relevant core document requirements before
 enabling an endpoint.
 
-The `api` profile includes disabled GNAP and UMA discovery when supported by Core.
-These additional profiles also start with disabled entries.
+The following profiles group related resources.
 
 | Profile | Resources |
 | --- | --- |
-| `identity` | `did-configuration.json`, `did.json`, `jwks.json`, `microsoft-identity-association.json`, `nostr.json`, `openid-federation`, `private-token-issuer-directory`, `webauthn` |
+| `api` | `api-catalog`, `gnap-as-rs`, `oauth-authorization-server`, `oauth-protected-resource`, `openid-configuration`, `ssf-configuration`, `nfv-oauth-server-configuration`, `uma2-configuration` |
+| `identity` | `did-configuration.json`, `did.json`, `jwks.json`, `jwt-vc-issuer`, `microsoft-identity-association.json`, `nostr.json`, `openid-federation`, `private-token-issuer-directory`, `webauthn` |
 | `matrix` | `matrix/client`, `matrix/server` |
 | `publishing` | `tdmrep.json`, `trust.txt`, `probing.txt`, `repute-template`, `csvm`, `ic-domains`, `terraform.json`, `traffic-advice`, `open-resource-discovery` |
 | `redirects` | `caldav`, `carddav`, `change-password` |
@@ -532,7 +556,7 @@ Text and JSON share the same structure. Codes identify the rule and reason
 
 | Rule | Standards and checks |
 |---|---|
-| Content-Type | All 41 policies. One MIME essence, including JWKS, DID and MUD alternatives. Opaque resources may omit it. Reject duplicate parameters. |
+| Content-Type | All 47 document policies in Core 0.3.0. One MIME essence, including JWKS, DID and MUD alternatives. Opaque resources may omit it. Reject duplicate parameters. |
 | charset | Security and ORD require it. Probing, MTA-STS and Microsoft allow omission. Check decoded values with Core. |
 | profile | API catalog. Compare space-separated URI tokens exactly after unquoting. |
 | Link | API catalog. Simple angle-bracket targets with a single token relation, including quoted relations. Other forms give `unverified.link`. |

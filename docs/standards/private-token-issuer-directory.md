@@ -2,7 +2,7 @@
 
 Path `/.well-known/private-token-issuer-directory`. Clients discover the request URL and ordered public keys for Privacy Pass issuance.
 
-Use a [Core version supporting RFC 9578](https://github.com/alianet/well-known/blob/HEAD/docs/standards/private-token-issuer-directory.md).
+See the [Core guide](https://github.com/alianet/well-known/blob/HEAD/docs/standards/private-token-issuer-directory.md) for validation rules and limitations.
 Replace the sample public point before enabling. Keep keys in preference order and retain base64url padding.
 Serve the directory as `application/private-token-issuer-directory` over HTTPS with `Cache-Control: public, max-age=300`.
 

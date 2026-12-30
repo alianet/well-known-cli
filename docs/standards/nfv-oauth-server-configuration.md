@@ -2,7 +2,7 @@
 
 Path `/.well-known/nfv-oauth-server-configuration`. NFV API consumers use this document to locate the token endpoint and public keys and discover server capabilities.
 
-Use a [Core version supporting NFV OAuth](https://github.com/alianet/well-known/blob/HEAD/docs/standards/nfv-oauth-server-configuration.md).
+See the [Core guide](https://github.com/alianet/well-known/blob/HEAD/docs/standards/nfv-oauth-server-configuration.md) for validation rules and limitations.
 Replace the sample values before enabling this endpoint.
 
 Run `vendor/bin/well-known init --profile=api` for a disabled template.

@@ -5,7 +5,7 @@ Path `/.well-known/jwt-vc-issuer`. Publish public verification keys or a URL for
 requires GET and `application/json`. Copy the issuer exactly from the JWT `iss`, including case and any final slash.
 Use the publication origin and exactly one of `jwks_uri` or `jwks`. Replace the example values before enabling publication.
 
-Use a [Core version supporting this endpoint](https://github.com/alianet/well-known/blob/HEAD/docs/standards/jwt-vc-issuer.md).
+See the [Core guide](https://github.com/alianet/well-known/blob/HEAD/docs/standards/jwt-vc-issuer.md) for validation rules and limitations.
 
 Save this example as `well-known.json`.
 

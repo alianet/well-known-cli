@@ -2,7 +2,7 @@
 
 Path `/.well-known/did-configuration.json`. A domain publishes signed credentials linking its origin to one or more decentralized identifiers.
 
-Use a [Core version supporting DID Configuration](https://github.com/alianet/well-known/blob/HEAD/docs/standards/did-configuration.json.md).
+See the [Core guide](https://github.com/alianet/well-known/blob/HEAD/docs/standards/did-configuration.json.md) for validation rules and limitations.
 The example signature is fictional. Replace the entire credential with a signed credential for your exact origin before enabling publication. Keep private keys offline. Core checks structure and dates only. Verify signatures independently and rotate credentials before expiry.
 
 Run `vendor/bin/well-known init --profile=identity` for a disabled template. Save the example as `well-known.json`.

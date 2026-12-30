@@ -2,7 +2,7 @@
 
 Path `/.well-known/ssf-configuration`. Receivers use this JSON document to discover a transmitter and its stream management endpoints.
 
-Use a [Core version supporting SSF](https://github.com/alianet/well-known/blob/HEAD/docs/standards/ssf-configuration.md).
+See the [Core guide](https://github.com/alianet/well-known/blob/HEAD/docs/standards/ssf-configuration.md) for validation rules and limitations.
 Replace the sample values before enabling this endpoint.
 
 Run `vendor/bin/well-known init --profile=api` for a disabled template.

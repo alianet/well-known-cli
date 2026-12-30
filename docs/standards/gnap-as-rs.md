@@ -2,7 +2,7 @@
 
 Path `/.well-known/gnap-as-rs`. Resource servers use this document to discover the authorization server's GNAP endpoints and capabilities.
 
-Use a [Core version supporting RFC 9767](https://github.com/alianet/well-known/blob/HEAD/docs/standards/gnap-as-rs.md).
+See the [Core guide](https://github.com/alianet/well-known/blob/HEAD/docs/standards/gnap-as-rs.md) for validation rules and limitations.
 Set the grant request URL to the one used by clients on the discovery origin.
 Use HTTPS URLs without fragments. Omit unsupported features and empty lists.
 Serve the document as `application/json` with `Cache-Control: no-store`.
