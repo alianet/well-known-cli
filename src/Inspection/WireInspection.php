@@ -7,12 +7,9 @@ namespace Alianet\WellKnownCli\Inspection;
 use Alianet\WellKnown\Capability\ResourceCatalog;
 use Alianet\WellKnown\Document\Configuration;
 use Alianet\WellKnown\Document\Standard;
-use Alianet\WellKnown\Wire\HeaderRule;
 use Alianet\WellKnown\Wire\JsonDocumentParser;
 use Alianet\WellKnown\Wire\OpaqueFile;
 use Alianet\WellKnown\Wire\ParseContext;
-use Alianet\WellKnown\Wire\ParseOutcome;
-use Alianet\WellKnown\Wire\ParseResult;
 use Alianet\WellKnown\Wire\ResponseHeaderPolicy;
 use Alianet\WellKnown\Wire\TextParser;
 use InvalidArgumentException;
@@ -28,16 +25,6 @@ final readonly class WireInspection
 
     public static function fromConfiguration(Configuration $configuration): self
     {
-        if (!class_exists(ParseContext::class) || !enum_exists(ParseOutcome::class)
-            || !self::hasMethod(JsonDocumentParser::class, 'parse') || !self::hasMethod(TextParser::class, 'parse')
-            || !self::hasMethod(ParseResult::class, 'safeDiagnostics') || !self::hasMethod(OpaqueFile::class, 'retain')) {
-            throw new InvalidArgumentException('The --wire option requires Core with the Wire document API.');
-        }
-
-        if (!self::hasMethod(ResponseHeaderPolicy::class, 'forStandard') || !self::hasMethod(HeaderRule::class, 'matchesValues')) {
-            throw new InvalidArgumentException('The --wire option requires Core with the Wire header API.');
-        }
-
         $standards = [];
         foreach (array_keys($configuration->documents) as $id) {
             $resource = ResourceCatalog::get($id);
@@ -88,11 +75,6 @@ final readonly class WireInspection
         }
 
         return ['outcome' => $report['outcome'], 'codes' => $codes];
-    }
-
-    private static function hasMethod(string $class, string $method): bool
-    {
-        return class_exists($class) && method_exists($class, $method);
     }
 
     private static function parser(Standard $standard): JsonDocumentParser|TextParser|null

@@ -16,41 +16,7 @@ final class StandardGuidesTest extends TestCase
         self::assertIsString($core);
         $root = \dirname(__DIR__);
         $index = 'docs/standards/README.md';
-        $expectedIndex = self::markdown("$core/$index");
-        if (ResourceCatalog::get('jwt-vc-issuer') === null) {
-            // Core 0.2.0 predates the issuer guide.
-            $anchor = '- [`jwks.json`](jwks.json.md)';
-            $expectedIndex = str_replace($anchor, $anchor . "\n- [`jwt-vc-issuer`](jwt-vc-issuer.md)", $expectedIndex);
-        }
-        if (ResourceCatalog::get('uma2-configuration') === null) {
-            $anchor = '- [`openid-configuration`](openid-configuration.md)';
-            $expectedIndex = str_replace($anchor, $anchor . "\n- [`uma2-configuration`](uma2-configuration.md)", $expectedIndex);
-        }
-        if (ResourceCatalog::get('ssf-configuration') === null) {
-            $anchor = '- [`openid-configuration`](openid-configuration.md)';
-            $expectedIndex = str_replace($anchor, $anchor . "\n- [`ssf-configuration`](ssf-configuration.md)", $expectedIndex);
-        }
-        if (ResourceCatalog::get('did-configuration.json') === null) {
-            $anchor = '- [`did.json`](did.json.md)';
-            $expectedIndex = str_replace($anchor, "- [`did-configuration.json`](did-configuration.json.md)\n" . $anchor, $expectedIndex);
-        }
-        if (ResourceCatalog::get('openid-federation') === null) {
-            $anchor = '- [`openid-configuration`](openid-configuration.md)';
-            $expectedIndex = str_replace($anchor, $anchor . "\n- [`openid-federation`](openid-federation.md)", $expectedIndex);
-        }
-        if (ResourceCatalog::get('private-token-issuer-directory') === null) {
-            $anchor = '- [`openid-federation`](openid-federation.md)';
-            $expectedIndex = str_replace($anchor, $anchor . "\n- [`private-token-issuer-directory`](private-token-issuer-directory.md)", $expectedIndex);
-        }
-        if (ResourceCatalog::get('nfv-oauth-server-configuration') === null) {
-            $anchor = '- [`jwt-vc-issuer`](jwt-vc-issuer.md)';
-            $expectedIndex = str_replace($anchor, $anchor . "\n- [`nfv-oauth-server-configuration`](nfv-oauth-server-configuration.md)", $expectedIndex);
-        }
-        if (ResourceCatalog::get('gnap-as-rs') === null) {
-            $anchor = '- [`genid`](genid.md)';
-            $expectedIndex = str_replace($anchor, $anchor . "\n- [`gnap-as-rs`](gnap-as-rs.md)", $expectedIndex);
-        }
-        self::assertSame($expectedIndex, self::markdown("$root/$index"));
+        self::assertSame(self::markdown("$core/$index"), self::markdown("$root/$index"));
         $expected = self::catalog($core);
         $actual = self::catalog($root);
 

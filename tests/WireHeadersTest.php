@@ -29,10 +29,6 @@ final class WireHeadersTest extends TestCase
 
     public function testRecipientRules(): void
     {
-        if (!class_exists(ResponseHeaderPolicy::class)) {
-            self::markTestSkipped('Core has no Wire header API.');
-        }
-
         foreach (Standard::cases() as $standard) {
             $headers = [];
             foreach (ResponseHeaderPolicy::forStandard($standard)->rules as $rule) {
@@ -72,10 +68,6 @@ final class WireHeadersTest extends TestCase
 
     public function testListsAndOpenValues(): void
     {
-        if (!class_exists(ResponseHeaderPolicy::class)) {
-            self::markTestSkipped('Core has no Wire header API.');
-        }
-
         $json = ['content-type' => ['application/json']];
         $agent = $json + ['etag' => ['"tag"']];
         self::check(Standard::AgentCard, $json, ['warning.cache-control.missing', 'warning.etag.missing']);

@@ -71,7 +71,6 @@ For `inspect --wire`, both text and JSON include `wire.outcome` for the body
 and `wire.headers.outcome` for [recipient checks](../README.md#wire-response-headers),
 each with a sibling `codes` list. A header error or unverified check exits 1.
 Warnings alone preserve exit 0. Deployment or parser failures still exit 1.
-Missing Core Wire APIs exit 2 before network access.
 
 Exit code 0 indicates success. Code 1 indicates an unsuccessful operation
 or pending publication changes with `generate --check`. Code 2 indicates

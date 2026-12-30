@@ -6,8 +6,12 @@ documents and inspect their HTTPS deployment. See the [command reference](docs/c
 
 ## Installation and requirements
 
-Install CLI 0.2.x in the consuming project. Composer installs Core 0.2.x
-as a dependency.
+The current development branch requires PHP `^8.3`, Core `^0.3.0` and Symfony
+Console `^6.4.51 || ^7.4.24 || ^8.1.12`. Run `composer install` in this checkout
+to install Core from Packagist. If your project requires Core directly, update
+its constraint to `^0.3.0` when upgrading the CLI.
+
+For the published CLI 0.2.x series, Composer installs Core 0.2.x as a dependency.
 
 ```sh
 composer require alianet/well-known-cli:^0.2.0
@@ -182,9 +186,9 @@ constraints or lock file.
   trap 'rm -rf "$COMPOSER_HOME" "$COMPOSER" "${COMPOSER%.json}.lock"' EXIT
   cp composer.json "$COMPOSER"
   cat > "$COMPOSER_HOME/config.json" <<'JSON'
-{"repositories":[{"type":"path","url":"../well-known","options":{"versions":{"alianet/well-known":"0.2.x-dev"},"symlink":false}}]}
+{"repositories":[{"type":"path","url":"../well-known","options":{"versions":{"alianet/well-known":"0.3.x-dev"},"symlink":false}}]}
 JSON
-  composer require --no-update alianet/well-known:0.2.x-dev
+  composer require --no-update alianet/well-known:0.3.x-dev
   composer update --no-interaction --prefer-dist
   php bin/well-known --help
   composer qa
@@ -315,7 +319,7 @@ Use a CLI ZIP produced by `composer archive --format=zip` and pass the Core vers
 archive path and CLI version in that order. Core is acquired from Packagist using real release metadata.
 
 ```sh
-tools/test-release-install 0.2.0 /path/to/cli.zip 0.2.0
+tools/test-release-install 0.3.0 /path/to/cli.zip dev-main
 ```
 
 The test installs into a temporary project and lets Composer resolve the runtime
@@ -474,15 +478,14 @@ and [Nginx](https://nginx.org/en/docs/http/ngx_http_core_module.html).
 
 ## Wire document inspection
 
-With a Core build that includes the Wire document API and HeaderRule::matchesValues(), run
+Core 0.3.0 includes the Wire document API and response header rules.
 
 ```sh
 vendor/bin/well-known inspect https://example.com --config=well-known.json \
   --configured-only --wire --format=json
 ```
 
-Core 0.2.0 supports ordinary inspection. Requesting `--wire` without the API
-returns 2 before DNS or HTTP. The option adds a `wire` object to each endpoint
+The `--wire` option adds a `wire` object to each endpoint
 in text and JSON reports. For example, a valid document differing by one space
 can produce
 

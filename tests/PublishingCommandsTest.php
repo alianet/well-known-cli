@@ -98,9 +98,6 @@ final class PublishingCommandsTest extends TestCase
     public function testOpenIdFederation(): void
     {
         $id = 'openid-federation';
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with OpenID Federation.');
-        }
         $guide = (string) file_get_contents(__DIR__ . '/../docs/standards/openid-federation.md');
         if (preg_match('/```json\R(.*?)```/s', $guide, $matches) !== 1) {
             self::fail('Missing OpenID Federation example.');
@@ -121,9 +118,6 @@ final class PublishingCommandsTest extends TestCase
     public function testDidConfiguration(): void
     {
         $id = 'did-configuration.json';
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with DID Configuration.');
-        }
         $guide = (string) file_get_contents(__DIR__ . '/../docs/standards/did-configuration.json.md');
         if (preg_match('/```json\R(.*?)```/s', $guide, $matches) !== 1) {
             self::fail('Missing DID Configuration example.');
@@ -140,9 +134,6 @@ final class PublishingCommandsTest extends TestCase
     public function testGnapAsRs(): void
     {
         $id = 'gnap-as-rs';
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with GNAP discovery support.');
-        }
         $fields = ['grant_request_endpoint' => 'https://example.com/grant'];
         $body = json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES) . "\n";
         $type = 'application/json';
@@ -153,9 +144,6 @@ final class PublishingCommandsTest extends TestCase
     public function testPrivateTokenIssuerDirectory(): void
     {
         $id = 'private-token-issuer-directory';
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with Privacy Pass directory support.');
-        }
         $fields = [
             'issuer-request-uri' => '/request',
             'token-keys' => [['token-type' => 1, 'token-key' => 'A6qHyiK-iwU3jrHHHvMgrXRuHTtii6ebmFn3QeCCVCo4VQLyXb9VKWw6VF44cnYKtw==']],
@@ -168,9 +156,6 @@ final class PublishingCommandsTest extends TestCase
     public function testSsfConfiguration(): void
     {
         $id = 'ssf-configuration';
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with SSF discovery.');
-        }
         $fields = [
             'issuer' => 'https://example.com',
             'spec_version' => '1_0',
@@ -185,9 +170,6 @@ final class PublishingCommandsTest extends TestCase
     public function testNfvOAuthServer(): void
     {
         $id = 'nfv-oauth-server-configuration';
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with NFV discovery.');
-        }
         $fields = [
             'issuer' => 'https://example.com',
             'token_endpoint' => 'https://example.com/token',
@@ -206,9 +188,6 @@ final class PublishingCommandsTest extends TestCase
     public function testUma2Configuration(): void
     {
         $id = 'uma2-configuration';
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get($id) === null) {
-            self::markTestSkipped('Requires Core with UMA discovery.');
-        }
         $fields = [
             'issuer' => 'https://example.com',
             'authorization_endpoint' => 'https://example.com/authorize',
@@ -226,9 +205,6 @@ final class PublishingCommandsTest extends TestCase
 
     public function testJwtVcIssuer(): void
     {
-        if (\Alianet\WellKnown\Capability\ResourceCatalog::get('jwt-vc-issuer') === null) {
-            self::markTestSkipped('Requires Core with JWT VC issuer metadata.');
-        }
         $fields = ['issuer' => 'https://example.com', 'jwks_uri' => 'https://example.com/keys'];
         $this->checkPublication(
             'jwt-vc-issuer',

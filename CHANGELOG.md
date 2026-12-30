@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Require Core `^0.3.0` for the expanded publication catalog and Wire inspection.
+  Projects using Core 0.2.x should stay on CLI 0.2.x.
+
 - Add opt-in [GNAP discovery for resource servers](docs/standards/gnap-as-rs.md).
 
 - Add opt-in [ETSI NFV OAuth server metadata](docs/standards/nfv-oauth-server-configuration.md).
