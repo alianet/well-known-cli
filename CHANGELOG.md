@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-30
+
 - Require Core `^0.3.0` for the expanded publication catalog and Wire inspection.
   Projects using Core 0.2.x should stay on CLI 0.2.x.
-  See the [upgrade guide](README.md#moving-from-cli-02x-to-the-development-branch).
+  See the [upgrade guide](README.md#upgrading-from-cli-02x-to-030).
 
 - Add [`inspect --wire`](README.md#wire-document-inspection) to check the final
   response body and headers without extra requests. The option adds diagnostic

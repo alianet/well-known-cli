@@ -2,14 +2,14 @@
 
 Discover well-known URI definitions, validate configuration, publish static
 documents and inspect their HTTPS deployment. See the [command reference](docs/commands.md),
-[0.2.0 release notes](docs/releases/0.2.0.md) and [changelog](CHANGELOG.md).
+[0.3.0 release notes](docs/releases/0.3.0.md) and [changelog](CHANGELOG.md).
 
 ## Installation and requirements
 
 | CLI | Required Core | Installation |
 | --- | --- | --- |
-| Published 0.2.x | `^0.2.0` | Run `composer require alianet/well-known-cli:^0.2.0` in your project. |
-| Development branch | `^0.3.0` | Run `composer install` in a fresh CLI checkout. |
+| 0.3.x | `^0.3.0` | `composer require alianet/well-known-cli:^0.3.0` |
+| 0.2.x | `^0.2.0` | `composer require alianet/well-known-cli:^0.2.0` |
 
 Both require PHP `^8.3` and Symfony Console `^6.4.51 || ^7.4.24 || ^8.1.12`.
 Composer installs Core automatically. Use `vendor/bin/well-known` in a
@@ -18,35 +18,38 @@ For the upgrade from CLI 0.1.x, see the [0.2.0 release notes](docs/releases/0.2.
 
 Optional YAML input requires Symfony YAML 6.4.50+, 7.4.23+ or 8.1.11+
 within the respective major versions. HTTPS inspection requires cURL and PHP
-process pipes on a Unix-like system. Linux is the target platform for 0.2.0.
+process pipes on a Unix-like system. Linux is the target platform for 0.3.0.
 See [CI](#ci) for the configured test matrix. Native Windows and macOS
 compatibility remains unverified.
 
-### Moving from CLI 0.2.x to the development branch
+### Upgrading from CLI 0.2.x to 0.3.0
 
-The development branch requires Core 0.3.x even if you never use `inspect --wire`.
+CLI 0.3.0 requires Core `^0.3.0` even if you never use `inspect --wire`.
 If another dependency requires Core 0.2.x, keep CLI 0.2.x until you can upgrade
 both. Run `composer prohibits alianet/well-known 0.3.0` in the consuming project
 to identify conflicting constraints.
 
-To evaluate the changes before upgrading your project, run these checks from
-a fresh checkout of the CLI development branch. Replace the configuration path
-and origin with your own. The checks leave the configuration and published files
-unchanged.
+If your project directly requires Core, update both constraints together.
 
 ```sh
-composer install
+composer require alianet/well-known-cli:^0.3.0 alianet/well-known:^0.3.0
+```
+
+After upgrading, run these checks in your project. Replace the configuration
+path and origin with your own. The checks leave the configuration and
+published files unchanged.
+
+```sh
 composer show alianet/well-known
-php bin/well-known registry:info
-php bin/well-known validate --config=well-known.json --origin=https://example.com
-php bin/well-known config:upgrade --config=well-known.json --format=json
-php bin/well-known inspect --help
+vendor/bin/well-known registry:info
+vendor/bin/well-known validate --config=well-known.json --origin=https://example.com
+vendor/bin/well-known config:upgrade --config=well-known.json --format=json
+vendor/bin/well-known inspect --help
 ```
 
 Review the `config:upgrade` preview locally. It can contain configuration values.
 Missing documents and redirects are proposed as disabled entries. Apply only
-the entries you need. If your project directly requires Core, change its
-constraint to `^0.3.0` together with the CLI upgrade.
+the entries you need.
 
 Existing inspection commands keep their report format. To add body and header
 diagnostics, see [Wire document inspection](#wire-document-inspection).
@@ -343,7 +346,7 @@ Use a CLI ZIP produced by `composer archive --format=zip` and pass the Core vers
 archive path and CLI version in that order. Core is acquired from Packagist using real release metadata.
 
 ```sh
-tools/test-release-install 0.3.0 /path/to/cli.zip dev-main
+tools/test-release-install 0.3.0 /path/to/cli.zip 0.3.0
 ```
 
 The test installs into a temporary project and lets Composer resolve the runtime
